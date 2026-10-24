@@ -14,6 +14,7 @@ import {
   alreadySaved, computeFeatures, detectTrends, fullPlanMonths, goalProgress, monthlyCheckIn, planPhase, planReview, planSeries, planTarget,
   predictPlan, strategyProgress, buildPlanOptions, CATEGORY_LABEL, formatCad,
 } from '../engine/index.ts';
+import { goalHorizonMonths, horizonYears } from '../engine/projection.ts';
 import type { HandledSurprise, PlanPhaseInfo } from '../engine/index.ts';
 import { loweredTarget, planSurprises, surpriseKey } from '../engine/index.ts';
 import { addDays, addMonths, daysBetween, monthsBetween } from '../engine/dates.ts';
@@ -36,7 +37,6 @@ const PLAN_HISTORY_MONTHS = 13;
 const HISTORY_MESSAGES = 8;
 const MAX_FOLLOW_UPS = 3;
 const DEFAULT_PLAN_MONTHS = 12;
-const MAX_PLAN_MONTHS = 36;
 const SAVINGS_ONE_TIME: readonly StrategyTemplateId[] = ['move_idle_cash'];
 
 interface PlanEnv {
@@ -72,7 +72,11 @@ function recommendedOf(options: PlanOption[]): PlanOption | null {
   return options.find((o) => o.recommended) ?? options[0] ?? null;
 }
 
-function optionLine(o: PlanOption, target: number | null): string {
+/**
+ * `beyond` = how a finish past the goal horizon is worded ("over 4 years"): the horizon follows the goal's
+ * date (goalHorizonMonths: max(36, months to the date + 3), capped at 60), so it matches the options.
+ */
+function optionLine(o: PlanOption, target: number | null, beyond: string): string {
   const toward = target !== null ? `to ${formatCad(target)}` : 'there';
   if (o.useSavings) {
     const step = o.components[0]?.steps[0]?.title ?? `Move ${formatCad(o.useSavings.amount)}`;
@@ -84,14 +88,14 @@ function optionLine(o: PlanOption, target: number | null): string {
   }
   if (one && o.monthlyTotal > 0) {
     const step1 = `Step 1: ${o.label} frees ${formatCad(one.freesPerMonth)}/mo to close your ${formatCad(one.shortfall)}/mo gap.`;
-    const finish = o.finishDate ? `, getting you ${toward} by ${monthYear(o.finishDate)}` : ', but it takes over 3 years';
+    const finish = o.finishDate ? `, getting you ${toward} by ${monthYear(o.finishDate)}` : `, but it takes ${beyond}`;
     return `${step1} Step 2: ${formatCad(o.monthlyTotal)}/mo goes toward it${finish}.`;
   }
   if (o.monthlyTotal <= 0) {
     const freed = o.components.filter((c) => c.template === 'category_cap').reduce((s, c) => s + c.monthlyAmount, 0);
     return `${o.label} frees ${formatCad(freed)}/mo, but spending would still be above income, so nothing reaches the goal yet.`;
   }
-  if (!o.finishDate) return `${o.label} puts ${formatCad(o.monthlyTotal)}/mo toward it, but it takes over 3 years.`;
+  if (!o.finishDate) return `${o.label} puts ${formatCad(o.monthlyTotal)}/mo toward it, but it takes ${beyond}.`;
   const late = o.meetsTargetDate === false ? " That's after your date, the closest that still fits." : '';
   return `${o.label} gets you ${toward} by ${monthYear(o.finishDate)} at ${formatCad(o.monthlyTotal)}/mo.${late}`;
 }
@@ -101,7 +105,10 @@ interface ReplyPlan {
   facts: Record<string, number | string | boolean>;
 }
 
-function replyPlan(goal: PlanGoalDraft | null, constraints: PlanConstraints, options: PlanOption[], turn: PlanTurn, accepted: PlanOption | null, target: number | null): ReplyPlan {
+function replyPlan(
+  goal: PlanGoalDraft | null, constraints: PlanConstraints, options: PlanOption[], turn: PlanTurn, accepted: PlanOption | null,
+  target: number | null, today: string,
+): ReplyPlan {
   const facts: Record<string, number | string | boolean> = { intent: turn.intent, optionCount: options.length };
   if (!goal) return { fallback: 'What are you saving or paying off for, and roughly how much?', facts: { ...facts, needs: 'goal and amount' } };
   facts.goal = goal.label;
@@ -110,6 +117,9 @@ function replyPlan(goal: PlanGoalDraft | null, constraints: PlanConstraints, opt
   if (constraints.avoidCategories.length > 0) facts.leftAlone = constraints.avoidCategories.map((c) => CATEGORY_LABEL[c]).join(', ');
   if (constraints.maxMonthly !== null) facts.maxMonthly = constraints.maxMonthly;
   if (constraints.noCuts) facts.noCuts = true;
+  const targetDate = constraints.targetDate ?? goal.targetDate;
+  if (targetDate) facts.targetDate = monthYear(targetDate);
+  const beyond = `over ${horizonYears(goalHorizonMonths(today, targetDate))} years`;
   if (options.length === 0) {
     return {
       fallback: "Nothing is left over right now and there's no flexible spending to trim, so no plan fits yet.",
@@ -121,7 +131,7 @@ function replyPlan(goal: PlanGoalDraft | null, constraints: PlanConstraints, opt
   const freed = pick.components.filter((c) => c.template === 'category_cap').reduce((sum, c) => sum + c.monthlyAmount, 0);
   Object.assign(facts, {
     option: pick.label, towardGoalPerMonth: pick.monthlyTotal,
-    finish: pick.finishDate ? monthYear(pick.finishDate) : pick.monthlyTotal > 0 ? 'over 3 years' : 'not while spending is above income',
+    finish: pick.finishDate ? monthYear(pick.finishDate) : pick.monthlyTotal > 0 ? beyond : 'not while spending is above income',
     meetsTargetDate: pick.meetsTargetDate ?? 'no date', fit: pick.fit.verdict, reachesGoal: pick.finishDate !== null,
   });
   if (freed > 0) facts.capsFreePerMonth = freed;
@@ -131,12 +141,12 @@ function replyPlan(goal: PlanGoalDraft | null, constraints: PlanConstraints, opt
     : { twoPhase: false, phase: 'saving' });
   if (accepted) {
     facts.started = true;
-    const line = optionLine(accepted, target).replace(`${accepted.label} gets you`, "You'll get").replace(`Step 1: ${accepted.label} frees`, 'Step 1 frees');
+    const line = optionLine(accepted, target, beyond).replace(`${accepted.label} gets you`, "You'll get").replace(`Step 1: ${accepted.label} frees`, 'Step 1 frees');
     return { fallback: `Started ${accepted.label}. ${line}`, facts };
   }
   const avoided = constraints.avoidCategories[0];
   const lead = turn.intent === 'adjust' && avoided ? `I left ${CATEGORY_LABEL[avoided]} alone. ` : '';
-  return { fallback: `${lead}${optionLine(pick, target)}`.replace(/\s+/g, ' ').trim(), facts };
+  return { fallback: `${lead}${optionLine(pick, target, beyond)}`.replace(/\s+/g, ' ').trim(), facts };
 }
 
 function followUpsFor(goal: PlanGoalDraft | null, constraints: PlanConstraints, options: PlanOption[]): string[] {
@@ -193,7 +203,7 @@ export async function draftTurn(userId: string, text: string, draftId: string | 
   const target = ready ? planTarget(ready, env.input, env.features) : null;
   const accepted = turn.intent === 'accept' && ready ? pickOption(options, turn.acceptLabel) : null;
 
-  const plan = replyPlan(goal, constraints, options, turn, accepted, target);
+  const plan = replyPlan(goal, constraints, options, turn, accepted, target, env.input.today);
   const reply = await withinBudget<AiText>(
     (signal) => framePlanReply(provider, { nudgeStyle: env.input.profile.nudgeStyle, facts: plan.facts, fallback: plan.fallback, signal }),
     { text: plan.fallback, source: 'fallback' }, PLAN_BUDGET_MS,
@@ -215,10 +225,11 @@ export async function draftTurn(userId: string, text: string, draftId: string | 
 // Accept
 // ---------------------------------------------------------------------------
 
+/** Strategy length: to the finish (else the date), at most the goal horizon (36–60 months, follows the date). */
 function planMonths(option: PlanOption, targetDate: string | null, today: string): number {
   const end = option.finishDate ?? targetDate;
   const months = end ? Math.ceil(monthsBetween(today, end) - 1e-9) : DEFAULT_PLAN_MONTHS;
-  return Math.min(MAX_PLAN_MONTHS, Math.max(1, months));
+  return Math.min(goalHorizonMonths(today, targetDate), Math.max(1, months));
 }
 
 function strategiesFor(option: PlanOption, remaining: number | null, months: number, today: string): NewPlanStrategy[] {

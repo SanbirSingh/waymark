@@ -52,6 +52,10 @@
 //   nothing available, a debt goal (extra payments go straight to the debt, so there is no pot to hold it), an
 //   emergency fund (the goal IS the buffer), or the one-time "Use savings" option. On accept the goal stores
 //   plan_monthly = goal portion and buffer_monthly (see services/plans.ts, planTracking.ts).
+// - Horizon (Oct 24, 2026 fix): finish dates, meetsTargetDate and the chart look as far as the goal's
+//   date needs — `goalHorizonMonths` in projection.ts: max(36, months to the target date + 3), capped at
+//   60. Before, everything stopped at 36 months, so a 4-year goal had no finish and read as "behind". A
+//   finish beyond the horizon is null ("Not in N years"); beyond 60 months it is never invented.
 import type { PlanComponent, PlanConstraints, PlanGoalDraft, PlanOption, PlanPhaseOne } from '../../shared/plans.ts';
 import type { FitCheck, Projection, SeriesPoint, TrendSignal } from '../../shared/insights.ts';
 import type { MoveProposal } from '../../shared/accounts.ts';
@@ -63,7 +67,9 @@ import { addMonths, fullMonthsBefore, monthKey } from './dates.ts';
 import { emergencyTargetAmount, monthlySurplus } from './features.ts';
 import { clamp, formatCad, round, roundDownTo, roundUpTo } from './format.ts';
 import { CATEGORY_LABEL, isWantCategory } from './labels.ts';
-import { avalancheTarget, fitCheck, LOW_CASE_SHARE, MAX_HORIZON_MONTHS, MIN_HORIZON_MONTHS, projectPlan } from './projection.ts';
+import {
+  avalancheTarget, fitCheck, goalHorizonMonths, horizonYears, LOW_CASE_SHARE, MAX_HORIZON_MONTHS, MIN_HORIZON_MONTHS, projectPlan,
+} from './projection.ts';
 import { MAX_STEP_CHARS, strategySteps } from './steps.ts';
 import { trendForCategory } from './trends.ts';
 import { bufferSize, irregularHistory, type IrregularHistory } from './surprises.ts';
@@ -71,7 +77,6 @@ import { bufferSize, irregularHistory, type IrregularHistory } from './surprises
 /** Share of the monthly left-over each option puts toward the goal. */
 export const PLAN_SHARES = { Slower: 0.3, Steady: 0.3, Balanced: 0.5, Faster: 0.8 } as const;
 const MIN_MONTHLY = 10;
-const MAX_PLAN_MONTHS = 36;
 const MAX_COMPONENTS = 3;
 /** Cap candidates: a want category above 8% of income, or rising ≥ 10% (features) / a bad-direction trend. */
 const CAP_INCOME_SHARE = 0.08;
@@ -115,6 +120,8 @@ export interface PlanOptionsContext {
   isDebt: boolean;
   debt: Account | null;
   maxMonthly: number | null;
+  /** How far finish dates and projections look: goalHorizonMonths(today, targetDate), 36–60. */
+  horizonMonths: number;
 }
 
 function money(n: number): number {
@@ -151,15 +158,17 @@ export function planContext(goal: PlanGoalDraft, constraints: PlanConstraints, i
   const isDebt = goal.kind === 'pay_off_debt';
   const target = planTarget(goal, input, f);
   const startAmount = alreadySaved(goal.kind, input, f);
+  const targetDate = constraints.targetDate ?? goal.targetDate;
   return {
     leftOver: monthlySurplus(f),
     target,
     startAmount,
     remaining: target === null ? null : money(Math.max(0, target - startAmount)),
-    targetDate: constraints.targetDate ?? goal.targetDate,
+    targetDate,
     isDebt,
     debt: isDebt ? avalancheTarget(input.accounts) : null,
     maxMonthly: constraints.maxMonthly,
+    horizonMonths: goalHorizonMonths(input.today, targetDate),
   };
 }
 
@@ -341,17 +350,17 @@ function shapes(ctx: PlanOptionsContext, candidates: CapCandidate[], extras: { r
 // ---------------------------------------------------------------------------
 
 interface Finish {
-  months: number | null;     // whole months from today, null = not within 36
+  months: number | null;     // whole months from today, null = not within the goal horizon
   date: string | null;
 }
 
-function savingsFinish(remaining: number | null, monthly: number, oneTime: number, today: string, delay = 0): Finish {
+function savingsFinish(remaining: number | null, monthly: number, oneTime: number, today: string, horizon: number, delay = 0): Finish {
   if (remaining === null) return { months: null, date: null };
   const left = remaining - oneTime;
   if (left <= 0) return { months: 0, date: today };
   if (monthly <= 0) return { months: null, date: null };
   const months = delay + Math.ceil(left / monthly - 1e-9);
-  return months <= MAX_PLAN_MONTHS ? { months, date: addMonths(today, months) } : { months: null, date: null };
+  return months <= horizon ? { months, date: addMonths(today, months) } : { months: null, date: null };
 }
 
 function series(values: number[]): SeriesPoint[] {
@@ -360,13 +369,14 @@ function series(values: number[]): SeriesPoint[] {
 
 /**
  * Goal projection in the plan's own terms: what's already counted + money toward the goal each month.
- * `delay` = months before the monthly amount starts (two-phase plans: Step 1 first).
+ * `delay` = months before the monthly amount starts (two-phase plans: Step 1 first). `maxHorizon` = the
+ * goal horizon (36–60 months).
  */
 export function planProjection(
   label: string, startAmount: number, target: number | null, monthly: number, oneTime: number, today: string, finishMonths: number | null,
-  delay = 0, buffer = 0,
+  delay = 0, buffer = 0, maxHorizon = MAX_HORIZON_MONTHS,
 ): Projection {
-  const horizon = clamp(Math.max(MIN_HORIZON_MONTHS, finishMonths ?? (target !== null ? MAX_HORIZON_MONTHS : 0)), MIN_HORIZON_MONTHS, MAX_HORIZON_MONTHS);
+  const horizon = clamp(Math.max(MIN_HORIZON_MONTHS, finishMonths ?? (target !== null ? maxHorizon : 0)), MIN_HORIZON_MONTHS, maxHorizon);
   const path = (share: number): number[] => Array.from({ length: horizon + 1 }, (_, m) => {
     const value = startAmount + (m >= 1 ? oneTime * share : 0) + monthly * share * Math.max(0, m - delay);
     return target !== null ? Math.min(target, value) : value;
@@ -390,9 +400,9 @@ export function planProjection(
 }
 
 /** The payoff month straight from the (already delayed) amortization projection: one computation. */
-function debtFinish(projection: Projection, today: string): Finish {
+function debtFinish(projection: Projection, today: string, horizon: number): Finish {
   const paid = projection.milestones.find((m) => m.label === 'Paid off');
-  if (!paid || paid.month > MAX_PLAN_MONTHS) return { months: null, date: null };
+  if (!paid || paid.month > horizon) return { months: null, date: null };
   return { months: paid.month, date: addMonths(today, paid.month) };
 }
 
@@ -421,8 +431,8 @@ function nowRows(ctx: PlanOptionsContext, f: Features, phaseOne: PlanPhaseOne | 
   return rows;
 }
 
-function finishRow(finish: Finish, meets: boolean | null, phaseOne: PlanPhaseOne | null): WhyRow {
-  const value = finish.date ? W.monthYear(finish.date) : phaseOne && !phaseOne.closesGap ? 'Not yet' : 'Not in 3 years';
+function finishRow(finish: Finish, meets: boolean | null, phaseOne: PlanPhaseOne | null, horizon: number): WhyRow {
+  const value = finish.date ? W.monthYear(finish.date) : phaseOne && !phaseOne.closesGap ? 'Not yet' : `Not in ${horizonYears(horizon)} years`;
   return W.row('Finish', value, meets === false || finish.date === null ? 'caution' : 'positive');
 }
 
@@ -434,15 +444,17 @@ function amountRows(total: number, buffer: number, label: string, tone: WhyRow['
   return [W.row(label, W.perMo(total), tone), W.row('Surprise buffer', W.perMo(buffer))];
 }
 
-function expectedRows(total: number, finish: Finish, meets: boolean | null, caps: CapCandidate[], phaseOne: PlanPhaseOne | null, buffer = 0): WhyRow[] {
+function expectedRows(
+  total: number, finish: Finish, meets: boolean | null, caps: CapCandidate[], phaseOne: PlanPhaseOne | null, horizon: number, buffer = 0,
+): WhyRow[] {
   if (phaseOne) {
     // Two-phase: Shortfall (now) → Frees up → Toward goal after (goal + buffer) → Finish.
     const amounts = amountRows(total, buffer, 'Toward goal after', total > 0 ? 'positive' : 'caution');
-    return [W.row('Frees up', W.signedPerMo(phaseOne.freesPerMonth), 'positive'), ...amounts, finishRow(finish, meets, phaseOne)]
+    return [W.row('Frees up', W.signedPerMo(phaseOne.freesPerMonth), 'positive'), ...amounts, finishRow(finish, meets, phaseOne, horizon)]
       .filter((_, i, all) => all.length <= 3 || i !== 2);
   }
   const amounts = amountRows(total, buffer, 'Per month', null);
-  const rows = [...amounts, finishRow(finish, meets, null)];
+  const rows = [...amounts, finishRow(finish, meets, null, horizon)];
   const cap = caps[0];
   if (cap) rows.push(W.row(`Cap ${W.categoryName(cap.category).toLowerCase()}`, W.perMo(cap.cap)));
   return rows;
@@ -522,7 +534,7 @@ function useSavingsOption(goal: PlanGoalDraft, ctx: PlanOptionsContext, f: Featu
     [W.row('One-time move', W.cad(amount), 'positive'), W.row('Left beyond cushion', W.cad(excess - amount)), W.row('Finish', 'Today', 'positive')],
     `Uses ${formatCad(amount)} of your ${formatCad(excess)} savings beyond your cushion, in one move.`,
   );
-  const base = planProjection(goal.label, ctx.startAmount, ctx.target, 0, amount, today, 0);
+  const base = planProjection(goal.label, ctx.startAmount, ctx.target, 0, amount, today, 0, 0, 0, ctx.horizonMonths);
   const projection: Projection = {
     ...base, withPlanLow: base.withPlan,
     assumptions: [
@@ -602,13 +614,16 @@ function toOption(
   let projection: Projection;
   let finish: Finish;
   if (ctx.isDebt) {
-    projection = projectPlan({ template: 'debt_avalanche', monthlyAmount: goalMonthly, targetAmount: null, startDate: today, delayMonths: delay }, {
-      features: f, accounts: input.accounts, transactions: input.transactions,
-    });
-    finish = debtFinish(projection, today);
+    projection = projectPlan({
+      template: 'debt_avalanche', monthlyAmount: goalMonthly, targetAmount: null, startDate: today, delayMonths: delay,
+      maxHorizonMonths: ctx.horizonMonths,
+    }, { features: f, accounts: input.accounts, transactions: input.transactions });
+    finish = debtFinish(projection, today, ctx.horizonMonths);
   } else {
-    finish = savingsFinish(ctx.remaining, goalMonthly, shape.idleMove, today, delay);
-    projection = planProjection(goal.label, ctx.startAmount, ctx.target, goalMonthly, shape.idleMove, today, finish.months, delay, bufferMonthly);
+    finish = savingsFinish(ctx.remaining, goalMonthly, shape.idleMove, today, ctx.horizonMonths, delay);
+    projection = planProjection(
+      goal.label, ctx.startAmount, ctx.target, goalMonthly, shape.idleMove, today, finish.months, delay, bufferMonthly, ctx.horizonMonths,
+    );
   }
   if (phaseOne && !phaseOne.closesGap) {
     finish = { months: null, date: null };
@@ -628,7 +643,10 @@ function toOption(
     meetsTargetDate: meets,
     projection,
     fit: fitFor(shape, total, f, phaseOne),
-    why: W.why(nowRows(ctx, f, phaseOne), expectedRows(total, finish, meets, shape.caps, phaseOne, bufferMonthly), becauseLine(shape, ctx, f, meets, unreachable, phaseOne)),
+    why: W.why(
+      nowRows(ctx, f, phaseOne), expectedRows(total, finish, meets, shape.caps, phaseOne, ctx.horizonMonths, bufferMonthly),
+      becauseLine(shape, ctx, f, meets, unreachable, phaseOne),
+    ),
   };
 }
 

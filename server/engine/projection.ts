@@ -5,6 +5,8 @@
 // - Savings templates: baseline = today's balance growing by the user's observed monthly transfers to
 //   savings (never shrinking). With plan = baseline + the plan amount each month (move_idle_cash: one
 //   jump in month 1). Low case = baseline + 70% of the plan amount.
+// - Horizon: max(12, months to the target), capped at 36 — or, for goal plans, at the goal horizon
+//   (`goalHorizonMonths`: the goal's target date + a 3-month margin, between 36 and 60 months).
 // - debt_avalanche: the highest-rate non-mortgage debt, amortized monthly at its rate. Baseline payment =
 //   observed payments to that account (3 full months before start) when known, else 3% of the balance
 //   (min $10). With plan = baseline + the extra; low case = baseline + 70% of the extra. `delayMonths`
@@ -16,7 +18,7 @@
 // - category_cap: money freed = (usual monthly spend in the category − cap) × months; low case 70%.
 import type { Account, AccountType, Features, Goal, GoalKind, StrategyTemplateId, Transaction, TxCategory } from '../../shared/types.ts';
 import type { FitCheck, Projection, SeriesPoint } from '../../shared/insights.ts';
-import { addDays, addMonths } from './dates.ts';
+import { addDays, addMonths, monthsBetween } from './dates.ts';
 import { ASSUMED_CARD_RATE } from './finance.ts';
 import { emergencyTargetAmount, monthlySurplus, STARTER_BUFFER } from './features.ts';
 import { capitalize, clamp, formatCad, formatPct, round, safeDiv } from './format.ts';
@@ -25,6 +27,15 @@ import { CATEGORY_LABEL } from './labels.ts';
 export const LOW_CASE_SHARE = 0.7;
 export const MIN_HORIZON_MONTHS = 12;
 export const MAX_HORIZON_MONTHS = 36;
+/**
+ * Goal horizons follow the goal's target date (Oct 24, 2026 fix: a 4-year down-payment goal read as
+ * unreachable and "behind" because plans and predictions stopped at 36 months). The horizon is
+ * max(36, whole months to the target date + GOAL_HORIZON_MARGIN_MONTHS), capped at 60. The margin lets a
+ * plan that lands a little after the date still show its finish. No date (or a date within ~3 years)
+ * keeps 36. A goal that can't be reached within 60 months is reported honestly as not reachable.
+ */
+export const GOAL_HORIZON_MARGIN_MONTHS = 3;
+export const MAX_GOAL_HORIZON_MONTHS = 60;
 /** Assumed minimum payment when we haven't seen any payments to the debt. */
 export const ASSUMED_MIN_PAYMENT_SHARE = 0.03;
 const MIN_PAYMENT_FLOOR = 10;
@@ -50,6 +61,8 @@ export interface ProjectionInput {
   startDate: string;
   /** debt_avalanche only: months before the extra payment starts (two-phase plans: Step 1 first). */
   delayMonths?: number;
+  /** Longest horizon to look at (goal plans pass `goalHorizonMonths`); default 36. */
+  maxHorizonMonths?: number;
 }
 
 export interface ProjectionContext {
@@ -71,6 +84,24 @@ function money(value: number): number {
 
 function finiteNonNeg(value: number): number {
   return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+/** The goal horizon in months from `from` (see GOAL_HORIZON_MARGIN_MONTHS): 36–60, following the date. */
+export function goalHorizonMonths(from: string, targetDate: string | null): number {
+  if (!targetDate) return MAX_HORIZON_MONTHS;
+  const toDate = Math.ceil(Math.max(0, monthsBetween(from, targetDate)) - 1e-9);
+  return clamp(toDate + GOAL_HORIZON_MARGIN_MONTHS, MAX_HORIZON_MONTHS, MAX_GOAL_HORIZON_MONTHS);
+}
+
+/** Whole years in a horizon, for "over N years" / "Not in N years" wording (36 → 3, 51 → 4, 60 → 5). */
+export function horizonYears(months: number): number {
+  return Math.max(1, Math.floor(months / 12));
+}
+
+/** Clamps a requested maximum horizon to 36–60 months (default 36). */
+function maxHorizon(input: ProjectionInput): number {
+  const max = input.maxHorizonMonths;
+  return max !== undefined && Number.isFinite(max) ? clamp(Math.round(max), MAX_HORIZON_MONTHS, MAX_GOAL_HORIZON_MONTHS) : MAX_HORIZON_MONTHS;
 }
 
 // ---------------------------------------------------------------------------
@@ -138,13 +169,13 @@ function toSeries(values: number[]): SeriesPoint[] {
 }
 
 /**
- * max(12, months to reach the target with the plan), capped at 36. A target that isn't reached within
- * 36 months shows the full 36. An explicit horizon wins (1–120).
+ * max(12, months to reach the target with the plan), capped at `max` (36, or the goal horizon up to 60).
+ * A target that isn't reached within `max` months shows the full `max`. An explicit horizon wins (1–120).
  */
-function horizonFor(monthsToTarget: number | null, hasTarget: boolean, override: number | undefined): number {
+function horizonFor(monthsToTarget: number | null, hasTarget: boolean, override: number | undefined, max = MAX_HORIZON_MONTHS): number {
   if (override !== undefined && Number.isFinite(override)) return clamp(Math.round(override), 1, 120);
-  const wanted = monthsToTarget ?? (hasTarget ? MAX_HORIZON_MONTHS : 0);
-  return clamp(Math.max(MIN_HORIZON_MONTHS, wanted), MIN_HORIZON_MONTHS, MAX_HORIZON_MONTHS);
+  const wanted = monthsToTarget ?? (hasTarget ? max : 0);
+  return clamp(Math.max(MIN_HORIZON_MONTHS, wanted), MIN_HORIZON_MONTHS, max);
 }
 
 /** First month where a non-decreasing series reaches `level`, if it wasn't already there at month 0. */
@@ -198,9 +229,10 @@ function savingsProjection(input: ProjectionInput, ctx: ProjectionContext, horiz
     return s.start + s.growth * m + planned;
   });
 
-  const probe = path(1, MAX_HORIZON_MONTHS);
+  const max = maxHorizon(input);
+  const probe = path(1, max);
   const toTarget = s.target !== null ? crossing(probe, s.target) : null;
-  const horizon = horizonFor(toTarget, s.target !== null && s.target > s.start, horizonOverride);
+  const horizon = horizonFor(toTarget, s.target !== null && s.target > s.start, horizonOverride, max);
   const baseline = path(0, horizon);
   const withPlan = path(1, horizon);
   const withPlanLow = path(LOW_CASE_SHARE, horizon);
@@ -267,8 +299,9 @@ function debtProjection(input: ProjectionInput, ctx: ProjectionContext, horizonO
 
   const base = payment;
   const withExtra = (share: number): ((m: number) => number) => (m: number): number => base + (m > delay ? extra * share : 0);
-  const toTarget = monthsToClear(balance, rate, withExtra(1), MAX_HORIZON_MONTHS);
-  const horizon = horizonFor(toTarget, balance > 0, horizonOverride);
+  const max = maxHorizon(input);
+  const toTarget = monthsToClear(balance, rate, withExtra(1), max);
+  const horizon = horizonFor(toTarget, balance > 0, horizonOverride, max);
   const baseline = amortize(balance, rate, base, horizon);
   const withPlan = amortize(balance, rate, withExtra(1), horizon);
   const withPlanLow = amortize(balance, rate, withExtra(LOW_CASE_SHARE), horizon);
@@ -301,7 +334,7 @@ function capProjection(input: ProjectionInput, ctx: ProjectionContext, horizonOv
   const freed = Math.max(0, usual - cap);
   const target = input.targetAmount !== null && Number.isFinite(input.targetAmount) && input.targetAmount > 0 ? input.targetAmount : null;
   const toTarget = target !== null && freed > 0 ? Math.ceil(target / freed - 1e-9) : null;
-  const horizon = horizonFor(toTarget, target !== null, horizonOverride);
+  const horizon = horizonFor(toTarget, target !== null, horizonOverride, maxHorizon(input));
   const line = (perMonth: number): number[] => Array.from({ length: horizon + 1 }, (_, m) => perMonth * m);
   const withPlan = line(freed);
 
