@@ -16,6 +16,7 @@ export interface PlanConstraints {
   avoidCategories: TxCategory[];      // "I don't want to cut delivery"
   noCuts: boolean;                    // "I don't want to cut anything" → savings-only options
   preferTemplates: StrategyTemplateId[];
+  noDeadline?: boolean;               // answered "No rush" to "When do you need it by?"
 }
 
 /** One strategy inside a plan option. */
@@ -107,6 +108,33 @@ export interface PlanGoalDraft {
   targetDate: string | null;
 }
 
+/** Where money for the goal could come from: engine-detected, plain numbers, at most 3 per draft. */
+export interface MoneyInsight {
+  id: string;                         // 'subscriptions' | 'rising:<category>' | 'big:<category>'
+  kind: 'subscriptions' | 'rising' | 'big_spend';
+  category: TxCategory;
+  title: string;                      // ≤ 40 chars: "Food delivery is up 32%"
+  detail: string;                     // ≤ 60 chars: "Back to $180 a month frees $60"
+  monthly: number;                    // spent per month now (3-month average)
+  frees: number;                      // what acting on it frees per month
+  merchants: string[];                // subscriptions only: up to 4 names
+}
+
+/** The goal next to what is possible, shown before the "how fast?" question. */
+export interface PlanReality {
+  target: number | null;
+  targetDate: string | null;
+  neededMonthly: number | null;       // what the date needs per month (null without a date or a target)
+  freeNow: number;                    // monthly left-over today; negative = spending above income
+  fastestMonthly: number;             // the fastest option's money to the goal per month
+  fastestFinish: string | null;       // null = not within the horizon
+  reachableByDate: number | null;     // what the fastest option has by the date (date + target only)
+  meetsDate: boolean | null;          // does any option meet the date (null without a date)
+}
+
+/** Where the plan chat is: each step asks one thing. */
+export type PlanStep = 'goal' | 'amount' | 'date' | 'pace' | 'started';
+
 export interface PlanDraftMessage {
   role: 'user' | 'scout';
   text: string;
@@ -122,7 +150,10 @@ export interface PlanDraftResponse {
   draftId: string;
   goal: PlanGoalDraft | null;         // null = Luca still needs the amount or what it's for
   constraints: PlanConstraints;
-  options: PlanOption[];              // 0–4 (0 while the goal is incomplete; a "Use savings" option may lead 3 monthly ones)
+  step: PlanStep;
+  options: PlanOption[];              // 0–4 (0 until the goal and its date are known; a "Use savings" option may lead 3 monthly ones)
+  reality: PlanReality | null;        // set from the 'pace' step on
+  insights: MoneyInsight[];           // set from the 'pace' step on, ≤ 3
   reply: ScoutText;                   // ≤ 2 sentences
   followUps: string[];                // ≤ 3, e.g. "Make it slower", "I can't cut delivery"
   messages: PlanDraftMessage[];       // whole draft conversation, oldest first

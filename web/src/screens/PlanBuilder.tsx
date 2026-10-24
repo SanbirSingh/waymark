@@ -5,12 +5,10 @@ import type { PlanDraftResponse } from '@shared/plans';
 import { api } from '../api/client';
 import { toApiError } from '../hooks/useApi';
 import { useRequiredUserId } from '../hooks/useCurrentUser';
-import { money } from '../lib/format';
 import { Chip } from '../components/ui';
 import { Icon } from '../components/icons';
-import { LineChart, monthFromOffset } from '../components/charts';
-import { BlockCard } from '../components/blocks/BlockCard';
 import { PlanOptionCard } from '../components/plans/PlanOptionCard';
+import { InsightsCard, PacePicker, RealityCard } from '../components/plans/PlanGuide';
 import { ScoutMark } from '../components/scout/ScoutMark';
 import { useToast } from '../components/Toast';
 import { BackHeader } from './StrategyDetail';
@@ -34,7 +32,10 @@ function Composer({ sending, onSend }: { sending: boolean; onSend: (t: string) =
   );
 }
 
-/** Plan builder chat: say a goal, Luca replies with up to three ways to get there. */
+/**
+ * Plan builder chat, one question at a time: what for → how much → by when → how fast. At "how fast" it shows
+ * where you stand and where money can come from; picking a pace shows only that plan.
+ */
 export function PlanBuilder(): ReactNode {
   const userId = useRequiredUserId();
   const navigate = useNavigate();
@@ -44,6 +45,7 @@ export function PlanBuilder(): ReactNode {
   const [pending, setPending] = useState<string | null>(null);
   const [sending, setSending] = useState<boolean>(false);
   const [starting, setStarting] = useState<boolean>(false);
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const prefilled = useRef<boolean>(false);
 
@@ -54,6 +56,8 @@ export function PlanBuilder(): ReactNode {
     try {
       const res = await api.planDraft(userId, { message: t, draftId: draft?.draftId ?? null });
       setDraft(res);
+      // After "make it slower" etc. while a plan is open, show the new recommendation; otherwise ask the pace again.
+      setChosenId((prev) => (prev && res.step === 'pace' ? res.options.find((o) => o.recommended)?.id ?? null : null));
       if (res.acceptedGoalId) { toast.show({ message: 'Plan started.' }); navigate(`/plan/goal/${res.acceptedGoalId}`, { replace: true }); }
     }
     catch (e) { toast.show({ message: toApiError(e).message }); }
@@ -77,8 +81,8 @@ export function PlanBuilder(): ReactNode {
     } catch (e) { toast.show({ message: toApiError(e).message }); } finally { setStarting(false); }
   };
 
-  const options = draft?.options ?? [];
-  const first = options[0];
+  const options = draft?.step === 'pace' ? draft.options : [];
+  const chosen = options.find((o) => o.id === chosenId) ?? null;
   const messages = draft?.messages ?? [];
 
   return (
@@ -104,19 +108,21 @@ export function PlanBuilder(): ReactNode {
         {sending ? <p className="text-sm text-muted" role="status">Luca is thinking…</p> : null}
       </div>
 
-      {first && !sending ? (
-        <>
-          <BlockCard title="Ways to get there">
-            <LineChart
-              height={170}
-              series={options.map((o) => ({ key: o.id, label: o.label, points: o.projection.withPlan.map((p) => ({ x: p.month, y: p.value })), style: o.recommended ? 'solid' as const : 'mutedDashed' as const }))}
-              target={first.projection.target !== null ? { value: first.projection.target, label: `Goal ${money(first.projection.target)}` } : null}
-              xLabel={(x) => monthFromOffset(first.projection.startDate, x)}
-              ariaLabel={`${first.projection.label}: ${options.map((o) => o.label).join(', ')}`}
-            />
-          </BlockCard>
-          {options.map((o) => <PlanOptionCard key={o.id} option={o} busy={starting} onStart={() => void start(o.id)} />)}
-        </>
+      {options.length > 0 && !sending && draft ? (
+        chosen ? (
+          <div className="space-y-3">
+            <PlanOptionCard option={chosen} busy={starting} onStart={() => void start(chosen.id)} />
+            <button type="button" onClick={() => setChosenId(null)} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-brand">
+              <Icon name="chevron-left" size={16} />Pick a different pace
+            </button>
+          </div>
+        ) : (
+          <>
+            {draft.reality ? <RealityCard reality={draft.reality} /> : null}
+            <InsightsCard insights={draft.insights} />
+            <PacePicker options={options} onPick={setChosenId} />
+          </>
+        )
       ) : null}
 
       {draft && (draft.followUps ?? []).length > 0 && !sending ? (

@@ -83,6 +83,44 @@ describe('plan draft chat', () => {
   });
 });
 
+describe('guided plan chat (one question per step)', () => {
+  it('asks for a date when none is given; "No rush" moves on to the pace step', async () => {
+    const t1 = await plans.draftTurn(PRIYA, 'Save $3,000 for a trip', null, failing());
+    expect(t1.step).toBe('date');
+    expect(t1.options).toEqual([]);
+    expect(t1.reality).toBeNull();
+    expect(t1.reply.text).toMatch(/When do you need/);
+    expect(t1.followUps).toEqual(['In 6 months', 'In a year', 'No rush']);
+    const t2 = await plans.draftTurn(PRIYA, 'No rush', t1.draftId, failing());
+    expect(t2.step).toBe('pace');
+    expect(t2.constraints.noDeadline).toBe(true);
+    expect(t2.options.length).toBeGreaterThan(0);
+    expect(t2.reality?.meetsDate).toBeNull();
+    expect(t2.reply.text).toMatch(/How fast/);
+  });
+
+  it('car in the next 5 months: tidy name, honest reality check, insights that free money', async () => {
+    const t1 = await plans.draftTurn(PRIYA, 'i want to buy a car in the next 5 months help me plan it', null, failing());
+    expect(t1.step).toBe('amount');
+    expect(t1.goal?.label).toBe('Buy a car');
+    const t2 = await plans.draftTurn(PRIYA, 'about $7000', t1.draftId, failing());
+    expect(t2.step).toBe('pace');
+    expect(t2.reality?.neededMonthly).toBe(1400);
+    expect(t2.reality?.meetsDate).toBe(false);
+    expect(t2.reply.text).toMatch(/\$7,000 by \w{3} \d{4} needs \$1,400 a month/);
+    expect(t2.insights.length).toBeGreaterThan(0);
+    expect(t2.insights.length).toBeLessThanOrEqual(3);
+    expect(t2.insights.every((i) => i.frees > 0 && i.title.length <= 40)).toBe(true);
+    expect(t2.followUps.some((f) => /^By \w{3} \d{4}$/.test(f))).toBe(true);
+  });
+
+  it('tidyGoalLabel drops the ask and the timeframe', () => {
+    expect(plans.tidyGoalLabel('I want to buy a car in the next 5 months')).toBe('Buy a car');
+    expect(plans.tidyGoalLabel("I'd like to save for a trip by June")).toBe('Save for a trip');
+    expect(plans.tidyGoalLabel('Pay off my credit card')).toBe('Pay off my credit card');
+  });
+});
+
 describe('two-phase plans (spending above income)', () => {
   it('passes twoPhase facts to the reply and words Step 1 / Step 2 in the fallback', async () => {
     const prompts: string[] = [];
@@ -94,10 +132,17 @@ describe('two-phase plans (spending above income)', () => {
     const rec = t1.options.find((o) => o.recommended);
     expect(rec?.phaseOne).not.toBeNull();
     expect(rec?.monthlyTotal).toBe(rec?.phaseOne?.step2Monthly);
-    expect(t1.reply.text).toMatch(/Step 1.*Step 2/);
+    // Guided flow: the first reply is the reality check + "how fast?", not a plan.
+    expect(t1.step).toBe('pace');
+    expect(t1.reality?.freeNow).toBeLessThan(0);
+    expect(t1.reply.text).toMatch(/short right now.*How fast/);
+    expect(t1.acceptedGoalId).toBeNull();
+    // Picking a plan words the two steps.
+    const t2 = await plans.draftTurn(PRIYA, "let's do the balanced one", t1.draftId, provider);
+    expect(t2.step).toBe('started');
+    expect(t2.reply.text).toMatch(/Step 1.*Step 2/);
     expect(prompts.join('\n')).toMatch(/twoPhase/);
     expect(prompts.join('\n')).toMatch(/step2Monthly/);
-    expect(t1.acceptedGoalId).toBeNull();
   });
 });
 
@@ -302,7 +347,8 @@ describe('goal horizon follows the date (Marcus: $40k down payment in 4 years)',
   it('$40,000 in 4 years is out of reach even within 60 months: the reply says so against the date', async () => {
     const t1 = await plans.draftTurn(MARCUS, 'Save $40,000 for a down payment in 4 years', null, failing());
     expect(t1.options.every((o) => o.finishDate === null && o.meetsTargetDate === false)).toBe(true);
-    expect(t1.reply.text).toMatch(/won't get there by \w{3} \d{4}/);
+    expect(t1.reality?.meetsDate).toBe(false);
+    expect(t1.reply.text).toMatch(/\$40,000 by \w{3} \d{4} needs \$[\d,]+ a month/);
     expect(t1.reply.text).not.toMatch(/3 years/);
   });
 });

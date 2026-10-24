@@ -4,7 +4,7 @@ import type { AiText, StrategyView } from '../../shared/api.ts';
 import type { TrendSignal } from '../../shared/insights.ts';
 import type {
   CloseGoalRequest, GoalPlanView, GoalSummary, PlanBend, PlanCheckIn, PlanConstraints, PlanDraftMessage, PlanDraftResponse, PlanGoalDraft,
-  PlanOption, PlanReview, ReplanOption, ReplanRequest, SurpriseBuffer,
+  PlanOption, PlanReality, PlanReview, PlanStep, ReplanOption, ReplanRequest, SurpriseBuffer,
 } from '../../shared/plans.ts';
 import type { Features, Goal, Strategy, StrategyTemplateId } from '../../shared/types.ts';
 import {
@@ -12,7 +12,7 @@ import {
 } from '../ai/index.ts';
 import {
   alreadySaved, computeFeatures, detectTrends, fullPlanMonths, goalProgress, monthlyCheckIn, planPhase, planReview, planSeries, planTarget,
-  predictPlan, strategyProgress, buildPlanOptions, CATEGORY_LABEL, formatCad,
+  predictPlan, strategyProgress, buildPlanOptions, moneyInsights, planContext, CATEGORY_LABEL, formatCad,
 } from '../engine/index.ts';
 import { goalHorizonMonths, horizonYears } from '../engine/projection.ts';
 import type { HandledSurprise, PlanPhaseInfo } from '../engine/index.ts';
@@ -38,6 +38,9 @@ const HISTORY_MESSAGES = 8;
 const MAX_FOLLOW_UPS = 3;
 const DEFAULT_PLAN_MONTHS = 12;
 const SAVINGS_ONE_TIME: readonly StrategyTemplateId[] = ['move_idle_cash'];
+/** "When do you need it by?" answers that mean no date. */
+const NO_DEADLINE_RE = /\b(no rush|no deadline|no date|whenever|any ?time|no hurry|not sure( when)?|doesn't matter|don't know( when)?)\b/i;
+const DATE_FOLLOW_UPS = ['In 6 months', 'In a year', 'No rush'];
 
 interface PlanEnv {
   input: EngineInput;
@@ -62,6 +65,72 @@ function completeGoal(goal: PlanGoalDraft | null): PlanGoalDraft | null {
 
 function message(role: PlanDraftMessage['role'], text: string): PlanDraftMessage {
   return { role, text, createdAt: nowIso() };
+}
+
+/** "I want to buy a car in the next 5 months" → "Buy a car": the goal's name, without the ask or the timeframe. */
+export function tidyGoalLabel(label: string): string {
+  const out = label
+    .replace(/^\s*(i\s*(want|need|would like|'d like|'m hoping|hope|plan)\s+to|i'm\s+(trying|planning|hoping)\s+to|help me( to)?|can you help me( to)?)\s+/i, '')
+    .replace(/\s+(in|within|over)\s+(the\s+)?(next\s+)?(\d+|a|one|two|three|four|five|six|twelve)\s+(weeks?|months?|years?)\b.*$/i, '')
+    .replace(/\s+(by|before|until|this|next)\s+(the\s+)?(end of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|spring|summer|fall|autumn|winter|year|month|christmas)\w*\b.*$/i, '')
+    .replace(/\s+help me plan( it)?\s*$/i, '')
+    .replace(/[\s,.!?]+$/, '')
+    .trim();
+  return out.length >= 3 ? out.charAt(0).toUpperCase() + out.slice(1) : label;
+}
+
+function stepOf(goal: PlanGoalDraft | null, constraints: PlanConstraints): Exclude<PlanStep, 'started'> {
+  if (!goal) return 'goal';
+  if (!isComplete(goal)) return 'amount';
+  if (!(constraints.targetDate ?? goal.targetDate) && !constraints.noDeadline) return 'date';
+  return 'pace';
+}
+
+const goalPortion = (o: PlanOption): number => Math.max(0, o.monthlyTotal - (o.surpriseBuffer?.monthly ?? 0));
+
+/** The goal next to what is possible: what the date needs, what is free today, the fastest option. */
+export function planReality(goal: PlanGoalDraft, constraints: PlanConstraints, options: PlanOption[], env: PlanEnv): PlanReality {
+  const ctx = planContext(goal, constraints, env.input, env.features);
+  const today = env.input.today;
+  const monthly = options.filter((o) => !o.useSavings);
+  const fastest = monthly.reduce<PlanOption | null>((best, o) => (!best || goalPortion(o) > goalPortion(best) ? o : best), null);
+  const finishes = options.map((o) => o.finishDate).filter((d): d is string => d !== null).sort();
+  const months = ctx.targetDate ? Math.max(1, Math.round(monthsBetween(today, ctx.targetDate))) : null;
+  const neededMonthly = months !== null && ctx.remaining !== null && !ctx.isDebt ? Math.ceil(ctx.remaining / months) : null;
+  let reachableByDate: number | null = null;
+  if (months !== null && fastest && ctx.target !== null && !ctx.isDebt) {
+    const points = fastest.projection.withPlan.filter((p) => p.month <= months);
+    reachableByDate = Math.max(0, Math.round(points[points.length - 1]?.value ?? 0));
+  }
+  return {
+    target: ctx.target, targetDate: ctx.targetDate, neededMonthly, freeNow: Math.round(ctx.leftOver),
+    fastestMonthly: fastest ? Math.round(goalPortion(fastest)) : 0, fastestFinish: finishes[0] ?? null,
+    reachableByDate, meetsDate: ctx.targetDate ? options.some((o) => o.meetsTargetDate === true) : null,
+  };
+}
+
+/** The 'pace' step reply: the goal next to what's possible, then the question (≤ 2 sentences). */
+function paceReply(goal: PlanGoalDraft, r: PlanReality, lead: string): ReplyPlan {
+  const facts: Record<string, number | string | boolean> = { step: 'pace', goal: goal.label, freeNowPerMonth: r.freeNow };
+  if (r.target !== null) facts.target = r.target;
+  if (r.targetDate) facts.targetDate = monthYear(r.targetDate);
+  if (r.neededMonthly !== null) facts.neededPerMonth = r.neededMonthly;
+  if (r.meetsDate !== null) facts.meetsTargetDate = r.meetsDate;
+  if (r.fastestFinish) facts.fastestFinish = monthYear(r.fastestFinish);
+  else facts.reachesGoal = false;
+  if (r.reachableByDate !== null && r.meetsDate === false) facts.reachableByDate = r.reachableByDate;
+  const free = r.freeNow > 0 ? `you have about ${formatCad(r.freeNow)} a month free` : r.freeNow < 0 ? `you're ${formatCad(-r.freeNow)} a month short right now` : 'nothing is left over each month right now';
+  let first: string;
+  if (r.neededMonthly !== null && r.targetDate && r.target !== null && r.meetsDate === false) {
+    first = `${formatCad(r.target)} by ${monthYear(r.targetDate)} needs ${formatCad(r.neededMonthly)} a month, and ${free}.`;
+  } else if (r.meetsDate === true && r.targetDate) {
+    first = `Good news: ${goal.label.toLowerCase()} by ${monthYear(r.targetDate)} fits.`;
+  } else if (r.fastestFinish) {
+    first = `At the fastest pace you'd get there by ${monthYear(r.fastestFinish)}.`;
+  } else {
+    first = `This one takes a while: ${free}.`;
+  }
+  return { fallback: `${lead}${first} How fast do you want to go?`.replace(/\s+/g, ' ').trim(), facts };
 }
 
 // ---------------------------------------------------------------------------
@@ -128,7 +197,7 @@ function replyPlan(
   const facts: Record<string, number | string | boolean> = { intent: turn.intent, optionCount: options.length };
   if (!goal) return { fallback: 'What are you saving or paying off for, and roughly how much?', facts: { ...facts, needs: 'goal and amount' } };
   facts.goal = goal.label;
-  if (!isComplete(goal)) return { fallback: `How much do you want to set aside for ${goal.label.toLowerCase()}?`, facts: { ...facts, needs: 'amount' } };
+  if (!isComplete(goal)) return { fallback: 'Roughly how much do you need for it?', facts: { ...facts, needs: 'amount' } };
   if (target !== null) facts.target = target;
   if (constraints.avoidCategories.length > 0) facts.leftAlone = constraints.avoidCategories.map((c) => CATEGORY_LABEL[c]).join(', ');
   if (constraints.maxMonthly !== null) facts.maxMonthly = constraints.maxMonthly;
@@ -197,6 +266,19 @@ function pickOption(options: PlanOption[], label: PlanOption['label'] | null): P
   return (label ? options.find((o) => o.label === label) : null) ?? recommendedOf(options);
 }
 
+/** Chips for the 'pace' step: a later date or a smaller amount when the date is out of reach, then one constraint. */
+function paceFollowUps(constraints: PlanConstraints, options: PlanOption[], r: PlanReality, today: string): string[] {
+  const out: string[] = [];
+  if (r.meetsDate === false && r.targetDate) {
+    out.push(`By ${monthYear(addMonths(r.targetDate > today ? r.targetDate : today, 6))}`);
+    if (r.reachableByDate !== null && r.reachableByDate >= 100) out.push(`Make it ${formatCad(Math.floor(r.reachableByDate / 100) * 100)}`);
+  }
+  const capped = options.flatMap((o) => [...o.components, ...(o.phaseOne?.components ?? [])])
+    .find((c) => c.category !== null && !constraints.avoidCategories.includes(c.category));
+  if (capped?.category) out.push(`I don't want to cut ${CATEGORY_LABEL[capped.category]}`);
+  return out.slice(0, MAX_FOLLOW_UPS);
+}
+
 export async function draftTurn(userId: string, text: string, draftId: string | null, provider: AiProvider = ai): Promise<PlanDraftResponse> {
   const env = planEnv(userId);
   const draft = draftFor(userId, draftId);
@@ -211,28 +293,52 @@ export async function draftTurn(userId: string, text: string, draftId: string | 
   const turn = await withinBudget<PlanTurn>(
     (signal) => parsePlanTurn(provider, { ...turnInput, signal }), fallbackPlanTurn(turnInput), PLAN_BUDGET_MS,
   );
-  const goal = turn.goal;
-  const constraints = turn.constraints;
+  const goal = turn.goal ? { ...turn.goal, label: tidyGoalLabel(turn.goal.label) } : null;
+  // The parser doesn't know "No rush"; it is kept on the draft until a date is given.
+  const constraints: PlanConstraints = { ...turn.constraints, noDeadline: (draft.constraints.noDeadline ?? false) || NO_DEADLINE_RE.test(userMessage.text) };
   const pace = turn.intent === 'adjust' ? turn.pace : null;
   const ready = completeGoal(goal);
-  const options = ready ? buildPlanOptions(ready, constraints, env.input, env.features, env.signals, env.input.today, pace) : [];
+  const asked = stepOf(goal, constraints);
+  const options = ready && asked === 'pace' ? buildPlanOptions(ready, constraints, env.input, env.features, env.signals, env.input.today, pace) : [];
   const target = ready ? planTarget(ready, env.input, env.features) : null;
-  const accepted = turn.intent === 'accept' && ready ? pickOption(options, turn.acceptLabel) : null;
+  const accepted = turn.intent === 'accept' && ready && options.length > 0 ? pickOption(options, turn.acceptLabel) : null;
+  const reality = ready && options.length > 0 ? planReality(ready, constraints, options, env) : null;
+  const insights = ready && asked === 'pace' ? moneyInsights(env.input, env.features, env.signals, constraints) : [];
 
-  const plan = replyPlan(goal, constraints, options, turn, accepted, target, env.input.today);
-  const reply = await withinBudget<AiText>(
-    (signal) => framePlanReply(provider, { nudgeStyle: env.input.profile.nudgeStyle, facts: plan.facts, fallback: plan.fallback, signal }),
-    { text: plan.fallback, source: 'fallback' }, PLAN_BUDGET_MS,
-  );
+  let reply: AiText;
+  let followUps: string[];
+  if (asked === 'date' && goal) {
+    // A fixed question: no AI call.
+    reply = { text: 'When do you need it by?', source: 'fallback' };
+    followUps = DATE_FOLLOW_UPS;
+  } else if (asked !== 'pace' || !reality || !ready || accepted) {
+    const plan = replyPlan(goal, constraints, options, turn, accepted, target, env.input.today);
+    reply = asked !== 'pace'
+      ? { text: plan.fallback, source: 'fallback' }  // "what for?" / "how much?": fixed questions, no AI call
+      : await withinBudget<AiText>(
+        (signal) => framePlanReply(provider, { nudgeStyle: env.input.profile.nudgeStyle, facts: plan.facts, fallback: plan.fallback, signal }),
+        { text: plan.fallback, source: 'fallback' }, PLAN_BUDGET_MS,
+      );
+    followUps = accepted ? ['Show my plan'] : followUpsFor(goal, constraints, options);
+  } else {
+    const avoided = turn.intent === 'adjust' ? constraints.avoidCategories.find((c) => !draft.constraints.avoidCategories.includes(c)) : undefined;
+    const plan = paceReply(ready, reality, avoided ? `I left ${CATEGORY_LABEL[avoided]} alone. ` : '');
+    reply = await withinBudget<AiText>(
+      (signal) => framePlanReply(provider, { nudgeStyle: env.input.profile.nudgeStyle, facts: plan.facts, fallback: plan.fallback, signal }),
+      { text: plan.fallback, source: 'fallback' }, PLAN_BUDGET_MS,
+    );
+    followUps = paceFollowUps(constraints, options, reality, env.input.today);
+  }
+
   const messages = [...draft.messages, userMessage, message('scout', reply.text)];
   saveDraft(draft.id, { goal, constraints, options, messages });
   const acceptedGoal = accepted && ready
     ? acceptOption(userId, { ...draft, goal, constraints, options, messages }, accepted, env)
     : null;
   return {
-    draftId: draft.id, goal, constraints, options, reply,
+    draftId: draft.id, goal, constraints, step: acceptedGoal ? 'started' : asked, options, reality, insights, reply,
     acceptedGoalId: acceptedGoal?.id ?? null,
-    followUps: accepted ? ['Show my plan'] : followUpsFor(goal, constraints, options),
+    followUps,
     messages,
   };
 }

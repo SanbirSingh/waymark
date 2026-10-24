@@ -3,7 +3,7 @@
 import type { StrategyView } from '@shared/api';
 import type { SeriesPoint } from '@shared/insights';
 import type { FitCheck, Projection } from '@shared/insights';
-import type { GoalListResponse, GoalPlanView, PlanComponent, PlanConstraints, PlanDraftMessage, PlanDraftRequest, PlanDraftResponse, PlanOption, PlanReview, CloseGoalRequest } from '@shared/plans';
+import type { GoalListResponse, GoalPlanView, PlanComponent, PlanConstraints, PlanDraftMessage, PlanDraftRequest, PlanDraftResponse, PlanOption, PlanReality, PlanReview, CloseGoalRequest, MoneyInsight } from '@shared/plans';
 import type { Goal, Strategy, TrackStatus, WhyBreakdown, WhyRow } from '@shared/types';
 import { ApiError } from './client';
 
@@ -79,7 +79,15 @@ export function mockPlanDraft(userId: string, req: PlanDraftRequest): PlanDraftR
   }
   d.messages.push({ role: 'scout', text: reply.text, createdAt: new Date().toISOString() });
   drafts.set(draftId, d);
-  return { draftId, goal: d.goal, constraints: d.constraints, options, reply, followUps, messages: d.messages, acceptedGoalId: null };
+  const reality: PlanReality | null = d.goal?.targetAmount && options.length > 0 ? {
+    target: d.goal.targetAmount, targetDate: d.goal.targetDate, neededMonthly: null, freeNow: 240,
+    fastestMonthly: Math.max(...options.map((o) => o.monthlyTotal)), fastestFinish: options[options.length - 1]?.finishDate ?? null, reachableByDate: null, meetsDate: null,
+  } : null;
+  const insights: MoneyInsight[] = reality ? [
+    { id: 'subscriptions', kind: 'subscriptions', category: 'subscriptions', title: '5 subscriptions · $84/mo', detail: "Cancel one you don't use: about $16 a month back", monthly: 84, frees: 16, merchants: ['Netflix', 'Spotify', 'Crave', 'iCloud'] },
+    { id: 'rising:food_delivery', kind: 'rising', category: 'food_delivery', title: 'Food delivery is up 32%', detail: 'Back to $180 a month frees $60', monthly: 240, frees: 60, merchants: [] },
+  ] : [];
+  return { draftId, goal: d.goal, constraints: d.constraints, step: d.goal ? (reality ? 'pace' : 'amount') : 'goal', options, reality, insights, reply, followUps, messages: d.messages, acceptedGoalId: null };
 }
 
 function strategyFor(userId: string, goalId: string, c: PlanComponent): StrategyView {

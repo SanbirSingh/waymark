@@ -44,6 +44,7 @@ export {
 export {
   buildPlanOptions, planContext, capCandidates, alreadySaved, planTarget, PLAN_SHARES, type PlanOptionsContext, type CapCandidate,
 } from './goalPlans.ts';
+export { moneyInsights, subscriptionNames, MAX_INSIGHTS } from './planInsights.ts';
 export {
   goalProgress, predictPlan, planSeries, monthlyCheckIn, planReview, fullPlanMonths, plannedMonthly, planPhase,
   type GoalProgress, type PlanSeries, type PlanBasis, type PlanPhaseInfo,
