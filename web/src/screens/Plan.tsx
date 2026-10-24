@@ -55,10 +55,10 @@ export function Plan(): ReactNode {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-bold tracking-tight">Plan</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Goals</h1>
 
       <section className="space-y-3" aria-labelledby="goals-title">
-        <SectionTitle id="goals-title">Goals</SectionTitle>
+        <SectionTitle id="goals-title">Your goals</SectionTitle>
         {goals.loading && !goals.data ? <Skeleton className="h-24 rounded-3xl" /> : null}
         {goals.data && goals.data.length > 0 ? <ul className="space-y-3">{goals.data.map((g) => <GoalSummaryCard key={g.goal.id} g={g} />)}</ul> : null}
         <Link to="/plan/new" className="flex min-h-14 items-center justify-center gap-2 rounded-pill bg-brand text-lg font-semibold text-on-brand"><Icon name="plus" size={20} />New goal</Link>

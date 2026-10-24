@@ -6,6 +6,7 @@ import { api, isMockEnabled } from '../api/client';
 import { useApi } from '../hooks/useApi';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { Icon } from './icons';
+import { ScoutMark } from './scout/ScoutMark';
 import { useFramed } from './PhoneFrame';
 import type { IconName } from './icons';
 
@@ -30,12 +31,13 @@ function DemoStrip(): ReactNode {
   );
 }
 
+// Luca sits in the middle as the app's mark; Add is a normal tab and Pulse comes last.
 const TABS: { to: string; label: string; icon: IconName; end?: boolean; center?: boolean }[] = [
   { to: '/', label: 'Home', icon: 'house', end: true },
-  { to: '/plan', label: 'Plan', icon: 'target' },
-  { to: '/add', label: 'Add', icon: 'plus', center: true },
+  { to: '/plan', label: 'Goals', icon: 'target' },
+  { to: '/scout', label: 'Luca', icon: 'sparkles', center: true },
+  { to: '/add', label: 'Add', icon: 'plus' },
   { to: '/pulse', label: 'Pulse', icon: 'users' },
-  { to: '/scout', label: 'Luca', icon: 'sparkles' },
 ];
 
 function TabBar(): ReactNode {
@@ -53,7 +55,7 @@ function TabBar(): ReactNode {
             <li key={t.to} className="flex-1">
               <NavLink to={t.to} end={t.end} aria-label={t.label} className={({ isActive: routeActive }) => `flex h-full min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${(t.to === '/' ? homeActive : routeActive) ? 'text-ink' : 'text-muted'}`}>
                 {({ isActive: routeActive }) => { const isActive = t.to === '/' ? homeActive : routeActive; return t.center ? (
-                  <span className={`flex size-12 items-center justify-center rounded-pill bg-brand text-on-brand shadow-soft ${isActive ? 'ring-2 ring-ink ring-offset-2 ring-offset-card' : ''}`}><Icon name={t.icon} size={24} /></span>
+                  <span className={`flex size-14 items-center justify-center rounded-pill ${isActive ? 'bg-sunken' : ''}`}><ScoutMark size="size-10" /></span>
                 ) : (
                   <>
                     <span className={`flex h-8 w-12 items-center justify-center rounded-pill ${isActive ? 'bg-brand text-on-brand' : ''}`}><Icon name={t.icon} size={20} /></span>

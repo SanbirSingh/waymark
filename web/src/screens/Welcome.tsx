@@ -46,14 +46,15 @@ export function Welcome(): ReactNode {
 
   return (
     <div className="flex flex-col gap-4 pt-2">
-      <section className="hero-surface animate-rise flex min-h-96 flex-col justify-between rounded-3xl bg-position-[right_-36px_top_-64px] p-6 shadow-pop">
-        <div className="space-y-2">
-          <LucaLogo reversed />
-          <p className="eyebrow text-hero-muted">Your money concierge</p>
-        </div>
-        <div className="space-y-3">
-          <h1 className="text-4xl font-bold leading-tight tracking-tighter">Know what to do next with your money.</h1>
-          <p className="text-base text-hero-muted">One small step at a time. No bank login.</p>
+      {/* Brand-sheet hero: Royal Blue, a big Marigold pill from the top-right corner and a Cloud Grey dot. */}
+      <section className="hero-surface animate-rise relative flex min-h-96 flex-col justify-between overflow-hidden rounded-3xl bg-none p-6 shadow-pop">
+        <div aria-hidden="true" className="absolute -right-20 -top-28 h-96 w-44 -rotate-30 rounded-pill bg-marigold" />
+        <div aria-hidden="true" className="absolute right-[36%] top-28 size-8 rounded-pill bg-hero-muted" />
+        <LucaLogo reversed className="relative" />
+        <div className="relative space-y-3">
+          <p className="eyebrow text-marigold">Your money concierge</p>
+          <h1 className="max-w-[85%] text-3xl font-bold leading-tight tracking-tight">Make sense of your money, one conversation at a time.</h1>
+          <p className="text-base text-hero-muted">Private, judgement-free guidance for young professionals and young families.</p>
         </div>
       </section>
       <Link to="/onboarding" className="flex min-h-14 items-center justify-center rounded-pill bg-brand text-lg font-semibold text-on-brand">Get started</Link>

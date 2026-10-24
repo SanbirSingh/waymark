@@ -5,7 +5,7 @@ import { money, monthYear } from '../../lib/format';
 import { TrackPill } from '../status';
 import { ProgressRing } from '../visual';
 
-/** Goal on the Plan tab (Marigold card): ring with percent, label, "$1,180 of $3,000", status, likely month. */
+/** Goal on the Goals tab (Marigold card): ring with percent, label, "$1,180 of $3,000", status, likely month. */
 export function GoalSummaryCard({ g }: { g: GoalSummary }): ReactNode {
   const pct = Math.round(Math.min(1, g.pct) * 100);
   return (

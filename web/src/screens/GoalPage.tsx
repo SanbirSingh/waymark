@@ -84,7 +84,7 @@ export function GoalPage(): ReactNode {
 
   return (
     <div className="space-y-4">
-      <BackHeader to="/plan" label="Plan" />
+      <BackHeader to="/plan" label="Goals" />
       {plan.loading && !p ? <div className="space-y-3"><Skeleton className="h-10 w-3/4" /><Skeleton className="h-40 rounded-3xl" /><Skeleton className="h-48 rounded-3xl" /></div> : null}
       {plan.error ? <ErrorState error={plan.error} onRetry={plan.reload} /> : null}
       {p ? (

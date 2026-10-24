@@ -87,7 +87,7 @@ export function PlanBuilder(): ReactNode {
 
   return (
     <div className="space-y-4 pb-24">
-      <BackHeader to="/plan" label="Plan" />
+      <BackHeader to="/plan" label="Goals" />
       <h1 className="text-3xl font-bold tracking-tight">New goal</h1>
 
       {!draft && !pending ? (

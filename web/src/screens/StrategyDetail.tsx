@@ -26,7 +26,7 @@ export function StrategyDetail(): ReactNode {
 
   return (
     <div className="space-y-4">
-      <BackHeader to="/plan" label="Plan" />
+      <BackHeader to="/plan" label="Goals" />
       {detail.loading && !d ? <div className="space-y-3"><Skeleton className="h-10 w-3/4" /><Skeleton className="h-56 rounded-3xl" /></div> : null}
       {detail.error ? <ErrorState error={detail.error} onRetry={detail.reload} /> : null}
       {d ? (
