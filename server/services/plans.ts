@@ -3,8 +3,8 @@
 import type { AiText, StrategyView } from '../../shared/api.ts';
 import type { TrendSignal } from '../../shared/insights.ts';
 import type {
-  CloseGoalRequest, GoalPlanView, GoalSummary, PlanCheckIn, PlanConstraints, PlanDraftMessage, PlanDraftResponse, PlanGoalDraft,
-  PlanOption, PlanReview,
+  CloseGoalRequest, GoalPlanView, GoalSummary, PlanBend, PlanCheckIn, PlanConstraints, PlanDraftMessage, PlanDraftResponse, PlanGoalDraft,
+  PlanOption, PlanReview, ReplanOption, ReplanRequest, SurpriseBuffer,
 } from '../../shared/plans.ts';
 import type { Features, Goal, Strategy, StrategyTemplateId } from '../../shared/types.ts';
 import {
@@ -14,15 +14,17 @@ import {
   alreadySaved, computeFeatures, detectTrends, fullPlanMonths, goalProgress, monthlyCheckIn, planPhase, planReview, planSeries, planTarget,
   predictPlan, strategyProgress, buildPlanOptions, CATEGORY_LABEL, formatCad,
 } from '../engine/index.ts';
-import type { PlanPhaseInfo } from '../engine/index.ts';
-import { addMonths, monthsBetween } from '../engine/dates.ts';
+import type { HandledSurprise, PlanPhaseInfo } from '../engine/index.ts';
+import { loweredTarget, planSurprises, surpriseKey } from '../engine/index.ts';
+import { addDays, addMonths, daysBetween, monthsBetween } from '../engine/dates.ts';
 import type { EngineInput } from '../engine/types.ts';
 import { monthYear } from '../engine/why.ts';
 import { HttpError } from '../errors.ts';
 import { nowIso } from '../lib.ts';
 import {
-  acceptPlan, changeGoal, createDraft, getDraft, getPlanGoal, getReview, goalStrategies, listCheckIns, listPlanGoals, saveCheckIns,
-  saveDraft, saveReview, type NewPlanStrategy, type PlanDraftRecord, type PlanGoalRecord, type StrategyDates,
+  acceptPlan, applyBend, changeGoal, createDraft, getDraft, getPlanGoal, getReview, goalAvoidCategories, goalStrategies, listBends,
+  listCheckIns, listPlanGoals, saveCheckIns, saveDraft, saveReview, type BendWrite, type NewPlanStrategy, type PlanDraftRecord,
+  type PlanGoalRecord, type StrategyDates,
 } from '../repo/plans.ts';
 import { ai, loadEngineInput, withinBudget } from './context.ts';
 import { checkNewMove, createMoveTx } from './moves.ts';
@@ -247,11 +249,15 @@ function acceptOption(userId: string, draft: PlanDraftRecord, option: PlanOption
   // The goal completes when the move is marked done (planTracking counts linked done moves).
   const useSavings = option.useSavings;
   if (useSavings) checkNewMove(userId, useSavings);
+  // The surprise buffer lives inside monthlyTotal: the goal's plan pace is the goal portion (see goalPlans.ts).
+  const bufferMonthly = option.surpriseBuffer?.monthly ?? null;
   const created = acceptPlan(userId, draft.id, {
     kind: goal.kind, label: goal.label, targetAmount: target, targetDate,
-    sourceText: draft.messages.find((m) => m.role === 'user')?.text ?? null, startAmount, planMonthly: option.monthlyTotal,
+    sourceText: draft.messages.find((m) => m.role === 'user')?.text ?? null, startAmount,
+    planMonthly: Math.max(0, option.monthlyTotal - (bufferMonthly ?? 0)), bufferMonthly,
   }, strategiesFor(option, remaining, months, today), {
     optionId: option.id, label: option.label, monthlyTotal: option.monthlyTotal, templates: option.components.map((c) => c.template),
+    bufferMonthly,
   }, useSavings ? (tx, strategies) => {
     createMoveTx(tx, userId, {
       fromAccountId: useSavings.fromAccountId, toAccountId: useSavings.toAccountId, amount: useSavings.amount, date: today,
@@ -306,6 +312,8 @@ export function fallbackCheckInNote(c: PlanCheckIn): string {
     return `${lead} ${next}`;
   }
   const lead = first && plan ? `${first.label}: ${first.value} against ${plan.value} planned.` : first ? `${first.label}: ${first.value}.` : 'This month is in.';
+  // A handled surprise (the plan was bent for it): neutral, nothing to fix.
+  if (c.why.now.some((r) => r.label === 'Surprise handled')) return `${lead} The re-plan already absorbed the surprise; same again next month.`;
   const next = c.suggestAdjust ? 'A smaller monthly amount or a later date could fit better.'
     : c.status === 'behind' ? 'A small top-up next month would catch up.'
       : c.status === 'ahead' ? 'Keep the same amount going next month.' : 'Same again next month keeps you on track.';
@@ -333,6 +341,7 @@ export function fallbackReviewNote(r: PlanReview): string {
 /** Check-ins for every full month since the plan (re)started that isn't stored yet; ≤ 1 new AI note per request. */
 async function syncCheckIns(
   record: PlanGoalRecord, strategies: Strategy[], env: PlanEnv, startPlan: string, phase: PlanPhaseInfo, provider: AiProvider,
+  handled: HandledSurprise[] = [],
 ): Promise<PlanCheckIn[]> {
   const goal = record.goal;
   const existing = listCheckIns(goal.id);
@@ -340,7 +349,7 @@ async function syncCheckIns(
   const have = new Set(existing.map((c) => c.month));
   const missing = fullPlanMonths(startPlan, env.input.today).filter((m) => !have.has(m));
   if (missing.length === 0) return existing;
-  const built = missing.map((month) => monthlyCheckIn(goal, strategies, month, env.input, env.features, env.signals, record.basis));
+  const built = missing.map((month) => monthlyCheckIn(goal, strategies, month, env.input, env.features, env.signals, record.basis, handled));
   const newest = built[built.length - 1] as PlanCheckIn;
   const withNotes: PlanCheckIn[] = built.map((c) => ({ ...c, note: { text: fallbackCheckInNote(c), source: 'fallback' as const } }));
   const fallback = fallbackCheckInNote(newest);
@@ -388,9 +397,14 @@ export async function goalPlan(userId: string, goalId: string, provider: AiProvi
   const today = env.input.today;
   const progress = goalProgress(goal, strategies, env.input, env.features, basis);
   const phase = planPhase(goal, strategies, env.input, env.features, basis);
-  const checkIns = await syncCheckIns(record, strategies, env, progress.planStart, phase, provider);
+  const handled = listBends(goalId);
+  const bent = planSurprises(goal, strategies, env.input, env.features, env.signals, today, basis, handled, goalAvoidCategories(goalId));
+  const checkIns = await syncCheckIns(record, strategies, env, progress.planStart, phase, provider, handled);
   const review = await reviewFor(record, strategies, env, provider);
   return {
+    buffer: bent.buffer,
+    surprises: bent.surprises,
+    bend: bent.bend,
     goal,
     phase: phase.phase,
     phaseOne: phase.phaseOne,
@@ -456,6 +470,92 @@ export async function closeGoal(userId: string, goalId: string, req: CloseGoalRe
     const longest = dates.reduce((end, s) => later(end, s.endDate), today);
     const targetDate = goal.targetDate && goal.targetDate < today ? longest : goal.targetDate;
     changeGoal(userId, goalId, { action: 'restart', targetDate, strategies: dates }, {});
+  }
+  return goalPlan(userId, goalId, provider);
+}
+
+// ---------------------------------------------------------------------------
+// Re-plan after a surprise ("plans that bend, not break")
+// ---------------------------------------------------------------------------
+
+/** Templates whose monthly amount is the money the user moves toward the goal (raise_monthly adds to the first). */
+const MAIN_SAVINGS_TEMPLATES: readonly StrategyTemplateId[] = ['fhsa_contribution', 'auto_transfer_payday', 'debt_avalanche', 'starter_buffer'];
+
+function liveStrategies(strategies: Strategy[]): Strategy[] {
+  return strategies.filter((s) => s.status === 'active' || s.status === 'paused');
+}
+
+/** The DB writes for one chosen option (pure; applied in one transaction by repo.applyBend). */
+function bendWrite(
+  record: PlanGoalRecord, strategies: Strategy[], bend: PlanBend, option: ReplanOption, buffer: SurpriseBuffer | null, today: string,
+): BendWrite {
+  const goal = record.goal;
+  const live = liveStrategies(strategies);
+  const covered = option.kind === 'use_buffer' ? Math.min(bend.surprise.amount, Math.max(0, buffer?.balance ?? 0)) : 0;
+  const write: BendWrite = {
+    surpriseKey: surpriseKey(bend.surprise), surprise: bend.surprise, option, covered,
+    goal: {}, strategyEnds: [], strategyAmounts: [], newStrategy: null,
+    event: {
+      optionId: option.id, kind: option.kind, surprise: bend.surprise.label, amount: bend.surprise.amount, covered,
+      shortfall: bend.impact.shortfall, daysLate: bend.impact.daysLate, newTargetDate: option.newTargetDate,
+      newMonthly: option.newMonthly, category: option.category, capAmount: option.capAmount, months: option.months,
+    },
+  };
+  // A later date (push_date, or a buffer that covers only part): the goal date and the strategies' end dates move.
+  const pushDays = option.kind === 'push_date'
+    ? (bend.impact.daysLate ?? 0)
+    : goal.targetDate && option.newTargetDate && option.newTargetDate > goal.targetDate ? daysBetween(goal.targetDate, option.newTargetDate) : 0;
+  if (pushDays > 0) {
+    if (goal.targetDate) write.goal.targetDate = addDays(goal.targetDate, pushDays);
+    write.strategyEnds = live.map((s) => ({ id: s.id, endDate: addDays(s.endDate, pushDays) }));
+  }
+  if (option.kind === 'trim_category' && option.category && option.capAmount !== null && option.months) {
+    const end = addMonths(today, option.months);
+    const existing = live.find((s) => s.template === 'category_cap' && s.category === option.category);
+    if (existing) {
+      write.strategyAmounts.push({
+        id: existing.id, monthlyAmount: Math.min(existing.monthlyAmount, option.capAmount), endDate: existing.endDate > end ? existing.endDate : end,
+      });
+    } else {
+      write.newStrategy = {
+        source: 'intent', template: 'category_cap', title: `Cap ${CATEGORY_LABEL[option.category]} at ${formatCad(option.capAmount)}/month`,
+        category: option.category, monthlyAmount: option.capAmount, targetAmount: null, startDate: today, endDate: end,
+        status: 'active', closeReason: null, pulseId: null,
+      };
+    }
+  }
+  if (option.kind === 'raise_monthly' && option.newMonthly !== null) {
+    const before = record.basis?.plannedMonthly ?? 0;
+    const extra = Math.max(0, option.newMonthly - before);
+    write.goal.planMonthly = option.newMonthly;
+    const main = live.find((s) => MAIN_SAVINGS_TEMPLATES.includes(s.template));
+    if (main && extra > 0) {
+      const amount = main.monthlyAmount + extra;
+      // Keep the title's amount in step ("Put $440/month in your FHSA" → "$455").
+      const title = main.title.replace(formatCad(main.monthlyAmount), formatCad(amount));
+      write.strategyAmounts.push({ id: main.id, monthlyAmount: amount, title });
+    }
+  }
+  if (option.kind === 'lower_target' && goal.targetAmount !== null) {
+    write.goal.targetAmount = loweredTarget(goal.targetAmount, bend.impact.shortfall);
+  }
+  return write;
+}
+
+/** Applies one re-plan option for the open bend; 409 when there is none (or it was just handled), 404 for an unknown option. */
+export async function replanGoal(userId: string, goalId: string, req: ReplanRequest, provider: AiProvider = ai): Promise<GoalPlanView> {
+  const record = requireGoal(userId, goalId);
+  if (record.goal.status !== 'active') throw new HttpError(409, 'This goal is closed');
+  const env = planEnv(userId);
+  const strategies = goalStrategies(goalId);
+  const today = env.input.today;
+  const view = planSurprises(record.goal, strategies, env.input, env.features, env.signals, today, record.basis, listBends(goalId), goalAvoidCategories(goalId));
+  const bend = view.bend;
+  if (!bend) throw new HttpError(409, 'No surprise to re-plan for');
+  const option = bend.options.find((o) => o.id === req.optionId);
+  if (!option) throw new HttpError(404, 'Option not found');
+  if (!applyBend(userId, goalId, bendWrite(record, strategies, bend, option, view.buffer, today))) {
+    throw new HttpError(409, 'This surprise was already handled');
   }
   return goalPlan(userId, goalId, provider);
 }

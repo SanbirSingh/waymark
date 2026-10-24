@@ -241,10 +241,16 @@ export type PathToYes =
 export interface AffordRequest {
   item: string;
   price: number;
+  /** Details the user confirmed or edited (distance, nights…); omitted on the first check. */
+  context?: Partial<import('./trueCost.ts').PurchaseContext> | null;
+  /** Toggled / edited / custom extras from a previous check. */
+  overrides?: import('./trueCost.ts').TrueCostOverride[] | null;
 }
 
 export interface AffordResult {
   why: WhyBreakdown;
+  /** The purchase with its commonly forgotten extras; the verdict is judged on this, not the sticker price. */
+  trueCost: import('./trueCost.ts').TrueCost | null;
   item: string;
   price: number;
   verdict: AffordVerdict;

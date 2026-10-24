@@ -12,7 +12,7 @@ import type { PulseCardListResponse } from '../../shared/pulse.ts';
 import type { GoalListResponse, GoalPlanView, PlanDraftResponse } from '../../shared/plans.ts';
 import type { AskScoutResponse, ScoutConversationResponse } from '../../shared/scout.ts';
 import { askScout, newScoutConversation, scoutConversation } from '../services/scout.ts';
-import { acceptDraft, closeGoal, draftTurn, goalPlan, listGoals } from '../services/plans.ts';
+import { acceptDraft, closeGoal, draftTurn, goalPlan, listGoals, replanGoal } from '../services/plans.ts';
 import { trendsFor } from '../services/trends.ts';
 import { deleteTransaction, listRecentTransactions } from '../repo/transactions.ts';
 import { listAccounts } from '../repo/users.ts';
@@ -36,7 +36,7 @@ import {
   skipOccurrence, upcomingFor,
 } from '../services/recurring.ts';
 import {
-  acceptPlanSchema, affordSchema, askScoutSchema, closeGoalSchema, createAccountSchema, planDraftSchema, createTransactionSchema, goalSchema, onboardingSchema, parseEntrySchema, parseMonths,
+  acceptPlanSchema, affordSchema, askScoutSchema, closeGoalSchema, replanSchema, createAccountSchema, planDraftSchema, createTransactionSchema, goalSchema, onboardingSchema, parseEntrySchema, parseMonths,
   respondSuggestionSchema, updateAccountSchema, updateProfileSchema, updateTransactionSchema,
   completeMoveSchema, confirmOccurrenceSchema, createMoveSchema, createRecurringSchema, isoDateParam, parseMoveStatus,
   updateRecurringSchema,
@@ -210,6 +210,13 @@ user.post('/goals/:goalId/close', async (c) => {
   const userId = requireUser(c.req.param('userId') ?? '').id;
   const body = await parseBody(c, closeGoalSchema);
   return c.json<GoalPlanView>(await closeGoal(userId, c.req.param('goalId'), body));
+});
+
+// A surprise landed: apply one re-plan option (use buffer / push date / trim / lower target / raise monthly).
+user.post('/goals/:goalId/replan', async (c) => {
+  const userId = requireUser(c.req.param('userId') ?? '').id;
+  const body = await parseBody(c, replanSchema);
+  return c.json<GoalPlanView>(await replanGoal(userId, c.req.param('goalId'), body));
 });
 
 // --- Recurring money ------------------------------------------------------------------

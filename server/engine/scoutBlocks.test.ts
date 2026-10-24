@@ -130,6 +130,21 @@ describe('afford', () => {
     expect(build({ type: 'afford', item: 'x', price: -5 })).toBeNull();
     expect(build({ type: 'afford', item: 'x', price: Number.NaN })).toBeNull();
   });
+
+  it('carries the true cost; details come only from the user\'s question, never from the AI-written item', () => {
+    const question = 'Can I afford a $10 volleyball drop-in? It is a 30 min drive';
+    const b = build({ type: 'afford', item: 'volleyball drop-in', price: 10 }, { ...CTX, question });
+    if (b?.type !== 'afford') throw new Error('expected afford');
+    expect(b.result.trueCost).toMatchObject({ basePrice: 10, oneTimeTotal: 25.6 });
+    expect(b.result.trueCost?.context).toMatchObject({ kind: 'drive_trip', distanceKm: 30 });
+    const facts = blockFacts(b);
+    expect(facts).toMatchObject({ afford_stickerPrice: 10, afford_trueCost: 25.6, afford_trueCostExtras: 'gas and wear' });
+    factsOk(b);
+    // An AI-written item with a number the user never said: kind is used, the number is not.
+    const invented = build({ type: 'afford', item: 'drop-in 80 km away', price: 10 }, { ...CTX, question: 'can I afford a $10 drop-in?' });
+    if (invented?.type !== 'afford') throw new Error('expected afford');
+    expect(invented.result.trueCost?.context.distanceKm).toBeNull();
+  });
 });
 
 describe('goal_progress', () => {

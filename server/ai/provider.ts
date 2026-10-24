@@ -16,7 +16,8 @@ export type AiTask =
   | 'plan_reply'
   | 'plan_checkin'
   | 'plan_review'
-  | 'trend_note';
+  | 'trend_note'
+  | 'classify_purchase';
 
 export interface AiRequest<T> {
   task: AiTask;

@@ -211,9 +211,14 @@ const generatePersonaTransactions = (spec: PersonaSpec, today: string): Draft[] 
     }
   }
   const clock = createRng(`${spec.key}:time`);
-  return drafts.filter((d) => d.date <= today)
-    .map((d) => ({ ...d, time: timeOfDay(d, clock) }))
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));
+  const timed = drafts.filter((d) => d.date <= today).map((d) => ({ ...d, time: timeOfDay(d, clock) }));
+  // One-off surprises come after the random draws (fixed time, no RNG), so every other row stays the same.
+  const monthStart = `${today.slice(0, 7)}-01`;
+  for (const o of spec.recipe.oneOffs ?? []) {
+    const date = addDays(today, -o.daysAgo) < monthStart ? monthStart : addDays(today, -o.daysAgo);
+    timed.push({ date, amount: o.amount, direction: 'out', merchant: o.merchant, category: o.category, time: o.time });
+  }
+  return timed.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));
 };
 
 // --- Time of day -------------------------------------------------------------------------

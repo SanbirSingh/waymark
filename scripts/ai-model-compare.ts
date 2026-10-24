@@ -113,10 +113,10 @@ const ENTRY_CASES: Array<{ text: string; category: TxCategory; amount: number }>
 ];
 
 const AFFORD_CASES: AffordResult[] = [
-  { item: 'iPhone', price: 1600, verdict: 'would_hurt', cushionBefore: 2500, cushionAfter: 900, cushionTargetLow: 6000, cushionTargetHigh: 12000,
+  { trueCost: null, item: 'iPhone', price: 1600, verdict: 'would_hurt', cushionBefore: 2500, cushionAfter: 900, cushionTargetLow: 6000, cushionTargetHigh: 12000,
     monthsOfEssentialsAfter: 0.45, goalDelayMonths: null, reasons: ['This leaves less than half a month of essentials.'],
     pathsToYes: [{ kind: 'save_monthly', monthlyAmount: 270, months: 6 }, { kind: 'cheaper_option', price: 900 }], why: { now: [], expected: [], because: '' }, ruleIds: ['purchase_impact'] },
-  { item: 'Weekend trip', price: 450, verdict: 'comfortable', cushionBefore: 14000, cushionAfter: 13550, cushionTargetLow: 9000, cushionTargetHigh: 18000,
+  { trueCost: null, item: 'Weekend trip', price: 450, verdict: 'comfortable', cushionBefore: 14000, cushionAfter: 13550, cushionTargetLow: 9000, cushionTargetHigh: 18000,
     monthsOfEssentialsAfter: 4.5, goalDelayMonths: null, reasons: ['Your cushion stays above 3 months of essentials.'], pathsToYes: [], why: { now: [], expected: [], because: '' }, ruleIds: ['purchase_impact'] },
 ];
 

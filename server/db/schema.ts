@@ -9,7 +9,7 @@ import type {
   TxCategory, TxSource, AgeBand, WidgetSpec, WhyBreakdown, TrackStatus,
 } from '../../shared/types.ts';
 import type { ScoutBlock } from '../../shared/scout.ts';
-import type { PlanConstraints, PlanDraftMessage, PlanGoalDraft, PlanOption, PlanReview } from '../../shared/plans.ts';
+import type { PlanConstraints, PlanDraftMessage, PlanGoalDraft, PlanOption, PlanReview, ReplanOption, SurpriseEvent } from '../../shared/plans.ts';
 import type { TrendSignal } from '../../shared/insights.ts';
 import type { RecurringFrequency } from '../../shared/recurring.ts';
 import type { AccountMove } from '../../shared/accounts.ts';
@@ -134,6 +134,11 @@ export const goals = sqliteTable('goals', {
   startAmount: real('start_amount'),
   /** Goal plans: money toward the goal per month that the accepted option promised (null = not a plan goal). */
   planMonthly: real('plan_monthly'),
+  /**
+   * Goal plans: surprise buffer set aside each month INSIDE the plan's monthly amount (null = none / older plans).
+   * No CHECK on purpose (adding one makes drizzle-kit rebuild goals); ≥ 0 is enforced by the engine.
+   */
+  bufferMonthly: real('buffer_monthly'),
   createdAt: text('created_at').notNull(),
 }, (t) => [index('goals_user_idx').on(t.userId, t.status)]);
 
@@ -307,6 +312,27 @@ export const planReviews = sqliteTable('plan_reviews', {
   review: text('review', { mode: 'json' }).$type<PlanReview>().notNull(),
   createdAt: text('created_at').notNull(),
 });
+
+/**
+ * A surprise the user re-planned for ("plans that bend, not break"): one row per goal + surprise, so the same
+ * surprise never prompts twice. `covered` = what it took from the surprise buffer (use_buffer only).
+ */
+export const planBends = sqliteTable('plan_bends', {
+  id: text('id').primaryKey(),
+  goalId: text('goal_id').notNull().references(() => goals.id, { onDelete: 'cascade' }),
+  /** The surprise's transaction (null for a category-month surprise). Kept (nulled) if the transaction is deleted. */
+  transactionId: text('transaction_id').references(() => transactions.id, { onDelete: 'set null' }),
+  /** surprises.surpriseKey(): 'tx:<id>' or 'cat:<category>:<YYYY-MM>'. */
+  surpriseKey: text('surprise_key').notNull(),
+  surprise: text('surprise', { mode: 'json' }).$type<SurpriseEvent>().notNull(),
+  option: text('option', { mode: 'json' }).$type<ReplanOption>().notNull(),
+  covered: real('covered').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+}, (t) => [
+  uniqueIndex('plan_bends_goal_surprise_uq').on(t.goalId, t.surpriseKey),
+  index('plan_bends_tx_idx').on(t.transactionId),
+  check('plan_bends_covered_chk', sql`${t.covered} >= 0`),
+]);
 
 /**
  * "Scout noticed" weekly trend note. One row per user: `week` is the ISO week of the last AI call

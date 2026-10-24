@@ -98,6 +98,7 @@ export const api = {
   acceptPlan: (id: string, draftId: string, req: AcceptPlanRequest): Promise<GoalPlanView> => http('POST', `${u(id)}/plans/draft/${encodeURIComponent(draftId)}/accept`, req),
   listGoals: (id: string): Promise<GoalListResponse> => http('GET', `${u(id)}/goals`),
   getGoalPlan: (id: string, goalId: string): Promise<GoalPlanView> => http('GET', `${u(id)}/goals/${encodeURIComponent(goalId)}/plan`),
+  replanGoal: (id: string, goalId: string, req: { optionId: string }): Promise<GoalPlanView> => http('POST', `${u(id)}/goals/${encodeURIComponent(goalId)}/replan`, req),
   closeGoal: (id: string, goalId: string, req: CloseGoalRequest): Promise<unknown> => http('POST', `${u(id)}/goals/${encodeURIComponent(goalId)}/close`, req),
   getTrends: (id: string): Promise<TrendsResponse> => http('GET', `${u(id)}/trends`),
   getAccountsOverview: (id: string): Promise<AccountsOverview> => http('GET', `${u(id)}/accounts/overview`),

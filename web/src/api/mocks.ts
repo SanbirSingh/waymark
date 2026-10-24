@@ -15,9 +15,10 @@ import type { StrategyDetailResponse, TrendSignal, TrendsResponse } from '@share
 import type { PulseCard, PulseFit } from '@shared/pulse';
 import * as fx from '../dev/fixtures';
 import { ApiError } from './client';
+import { mockTrueCost } from './trueCostMocks';
 import { mockAccountDetail, mockCancelMove, mockCompleteMove, mockCreateMove, mockOverview } from './accountMocks';
 import type { CompleteMoveRequest, CreateMoveRequest } from '@shared/accounts';
-import { mockAcceptPlan, mockCloseGoal, mockGoalPlan, mockGoals, mockPlanDraft } from './planMocks';
+import { mockAcceptPlan, mockReplan, mockCloseGoal, mockGoalPlan, mockGoals, mockPlanDraft } from './planMocks';
 import type { PlanDraftResponse } from '@shared/plans';
 import type { AcceptPlanRequest, CloseGoalRequest, PlanDraftRequest } from '@shared/plans';
 import type { HttpMethod, RequestBody } from './client';
@@ -448,8 +449,10 @@ function parseText(text: string): ParseEntryResponse {
 
 function mockAfford(p: Persona, req: AffordApiRequest): AffordApiResponse {
   const f = p.dashboard.features;
+  const trueCost = mockTrueCost(req.item, req.price, req.context, req.overrides);
+  const judged = trueCost ? trueCost.oneTimeTotal + trueCost.monthlyAdded : req.price;
   const before = f.cushionBalance;
-  const after = before - req.price;
+  const after = before - judged;
   const monthsAfter = after / f.monthlyEssentials;
   const verdict: AffordResult['verdict'] = monthsAfter >= f.emergencyTargetMonths ? 'comfortable' : monthsAfter >= 1 ? 'stretch' : 'would_hurt';
   const paths: PathToYes[] = verdict === 'comfortable' ? [] : [
@@ -463,7 +466,7 @@ function mockAfford(p: Persona, req: AffordApiRequest): AffordApiResponse {
     : after <= 0 ? ['This would use all of your cushion.', 'A common guideline is 3 to 6 months of essentials in reserve.'] : [`This would leave about ${days} days of essentials.`, 'A common guideline is 3 to 6 months of essentials in reserve.'];
   return {
     result: {
-      item: req.item, price: req.price, verdict, cushionBefore: before, cushionAfter: after,
+      item: req.item, price: req.price, trueCost, verdict, cushionBefore: before, cushionAfter: after,
       cushionTargetLow: f.monthlyEssentials * f.emergencyTargetMonths, cushionTargetHigh: f.monthlyEssentials * 6,
       why: { now: [row('Cushion now', `$${Math.round(before).toLocaleString('en-CA')}`), row('Price', `$${Math.round(req.price).toLocaleString('en-CA')}`)], expected: [row('Cushion after', `$${Math.max(0, Math.round(after)).toLocaleString('en-CA')}`, verdict === 'would_hurt' ? 'negative' : verdict === 'stretch' ? 'caution' : 'positive'), row('Months of essentials', Math.max(0, monthsAfter).toFixed(1), verdict === 'comfortable' ? 'positive' : 'caution')], because: verdict === 'comfortable' ? 'It fits your plan.' : 'The common goal is 3 to 6 months of essentials.' }, monthsOfEssentialsAfter: monthsAfter, goalDelayMonths: verdict === 'comfortable' ? null : 2, reasons, pathsToYes: paths, ruleIds: ['afford_v1'],
     },
@@ -492,7 +495,7 @@ function createUser(a: OnboardingAnswers): string {
   const user: UserListItem = { id, displayName: a.displayName || 'You', age: a.age, lifeStage: stage, tagline: null, isDemo: false };
   base.user = user;
   base.dashboard = { ...base.dashboard, user, summary: tpl(`Thanks, ${user.displayName}. This is a starting picture from the numbers you gave. It gets sharper as you log spending.`) };
-  base.understanding = { ...base.understanding, lifeStage: stage, summary: tpl(`You are ${a.age}, with about ${Math.round(a.monthlyTakeHome)} coming in each month. We will start simple and adjust as we learn more.`), keyFacts: [{ label: 'Monthly take-home', value: `$${Math.round(a.monthlyTakeHome).toLocaleString('en-CA')}` }, { label: 'Monthly essentials', value: `$${Math.round(a.monthlyEssentials).toLocaleString('en-CA')}` }] };
+  base.understanding = { ...base.understanding, lifeStage: stage, summary: tpl(`You are ${a.age}, with about ${Math.round(a.monthlyTakeHome)} coming in each month. We will start simple and adjust as we learn more.`), keyFacts: [{ label: 'Monthly take-home', value: `$${Math.round(a.monthlyTakeHome).toLocaleString('en-CA')}` }, { label: 'Essentials (est.)', value: `$${Math.round(a.monthlyEssentials ?? a.monthlyTakeHome * 0.55).toLocaleString('en-CA')}` }] };
   base.strategies = [];
   base.transactions = [];
   personas.set(id, base);
@@ -558,6 +561,7 @@ export async function mockRequest<T>(method: HttpMethod, fullPath: string, body:
     }
     if (method === 'GET' && rest === 'goals') return out(mockGoals(p.user.id, p.strategies));
     if (method === 'GET' && (m = rest.match(/^goals\/([^/]+)\/plan$/))) return out(mockGoalPlan(p.user.id, decodeURIComponent(m?.[1] ?? ''), p.strategies));
+    if (method === 'POST' && (m = rest.match(/^goals\/([^/]+)\/replan$/))) return out(mockReplan(p.user.id, decodeURIComponent(m?.[1] ?? ''), bodyAs<{ optionId: string }>(body).optionId));
     if (method === 'POST' && (m = rest.match(/^goals\/([^/]+)\/close$/))) return out(mockCloseGoal(p.user.id, decodeURIComponent(m?.[1] ?? ''), bodyAs<CloseGoalRequest>(body)));
     if (method === 'GET' && rest === 'profile') return out(profileFor(p));
     if (method === 'PATCH' && rest === 'profile') {

@@ -16,6 +16,7 @@ import type { Features, StrategyTemplateId, TxCategory, UserProfile, WhyBreakdow
 import type { TrendSignal } from '../../shared/insights.ts';
 import type { EngineInput } from './types.ts';
 import { checkAffordability } from './afford.ts';
+import { estimateTrueCost, extrasPhrase, inferPurchaseContext } from './trueCost.ts';
 import { addDays, fullMonthsBefore, monthBounds, monthKey } from './dates.ts';
 import { cpiForCategory } from './economy.ts';
 import {
@@ -38,6 +39,8 @@ export interface ScoutBlockContext {
   suggestion?: SuggestionView | null;
   /** detectTrends for the same input: change % then matches Trends and suggestions. */
   signals?: TrendSignal[];
+  /** The user's own question: true-cost details (distance, nights…) are read only from these words. */
+  question?: string;
 }
 
 /** The framing line when spending is above income (facts + deterministic summaries). */
@@ -316,10 +319,29 @@ function compare(
   return { type: 'compare', title, options: built };
 }
 
-function afford(input: EngineInput, f: Features, item: string, price: number): AffordBlock | null {
+/**
+ * Afford block, judged on the true cost. The item comes from Scout (AI), so the purchase kind may come from it,
+ * but numbers (distance, nights, people, monthly price) are read only from the user's own question.
+ */
+function afford(input: EngineInput, f: Features, item: string, price: number, question?: string): AffordBlock | null {
   if (!Number.isFinite(price) || price <= 0) return null;
   const name = item.trim().slice(0, 80) || 'this purchase';
-  return { type: 'afford', result: checkAffordability(input, f, { item: name, price }) };
+  const fromItem = inferPurchaseContext(name);
+  const said = question ? inferPurchaseContext(question) : null;
+  const kind = said && said.kind !== 'other' ? said.kind : fromItem.kind;
+  const context = {
+    kind,
+    distanceKm: said?.distanceKm ?? null,
+    roundTrips: said?.roundTrips ?? null,
+    nights: kind === 'travel' ? said?.nights ?? null : null,
+    people: said?.people ?? null,
+    international: said?.international ?? fromItem.international,
+    monthlyPrice: said?.monthlyPrice ?? null,
+  };
+  const trueCost = estimateTrueCost(price, context, {
+    province: input.profile.province, features: f, economy: input.economy, today: input.today, item: question ?? name,
+  });
+  return { type: 'afford', result: checkAffordability(input, f, { item: name, price }, trueCost) };
 }
 
 function goalProgress(input: EngineInput, f: Features): GoalProgressBlock | null {
@@ -384,7 +406,7 @@ export function buildScoutBlock(req: ScoutBlockRequest, input: EngineInput, feat
       return projection(input, features, req.template, req.monthlyAmount, c, ctx.signals);
     }
     case 'afford':
-      return afford(input, features, req.item, req.price);
+      return afford(input, features, req.item, req.price, ctx.question);
     case 'goal_progress':
       return goalProgress(input, features);
     case 'compare': {
@@ -494,6 +516,15 @@ export function blockFacts(block: ScoutBlock): Facts {
       put('afford_cushionAfter', r.cushionAfter);
       put('afford_monthsOfEssentialsAfter', r.monthsOfEssentialsAfter);
       put('afford_goalDelayMonths', r.goalDelayMonths);
+      if (r.trueCost) {
+        put('afford_stickerPrice', r.trueCost.basePrice);
+        put('afford_trueCost', r.trueCost.oneTimeTotal);
+        if (r.trueCost.monthlyAdded > 0) put('afford_monthlyAdded', r.trueCost.monthlyAdded);
+        put('afford_firstYearCost', r.trueCost.firstYearCost);
+        const extras = extrasPhrase(r.trueCost);
+        if (extras) put('afford_trueCostExtras', extras);
+        put('afford_trueCostIsEstimate', true);
+      }
       putWhy('afford', r.why);
       for (const p of r.pathsToYes) {
         if (p.kind === 'save_monthly') { put('afford_saveMonthly', p.monthlyAmount); put('afford_saveMonths', p.months); }

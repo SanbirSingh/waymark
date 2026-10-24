@@ -34,7 +34,7 @@ function num(s: string | undefined, fallback: number): number {
 function buildAnswers(d: Draft): OnboardingAnswers {
   const a: OnboardingAnswers = {
     displayName: d.scalars.displayName?.trim() || 'Friend', age: num(d.scalars.age, 30), province: 'ON', housing: 'rent', dependents: num(d.scalars.dependents, 0),
-    monthlyTakeHome: num(d.scalars.monthlyTakeHome, 0), payPattern: 'monthly', monthlyEssentials: num(d.scalars.monthlyEssentials, 0), balances: [],
+    monthlyTakeHome: num(d.scalars.monthlyTakeHome, 0), payPattern: 'monthly', balances: [],
     goalKind: null, goalText: d.scalars.goalText?.trim() ?? '', struggles: d.struggles, riskComfort: 'balanced', nudgeStyle: 'gentle', peerComparisonOptIn: d.peer === true,
   };
   for (const q of ONBOARDING_QUESTIONS) {

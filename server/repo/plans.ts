@@ -1,8 +1,10 @@
 // Goal plans: drafts (the plan chat), accepted goals with linked strategies, cached check-ins and reviews.
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import type { PlanCheckIn, PlanConstraints, PlanDraftMessage, PlanGoalDraft, PlanOption, PlanReview } from '../../shared/plans.ts';
-import type { Goal, Strategy } from '../../shared/types.ts';
-import type { PlanBasis } from '../engine/planTracking.ts';
+import type {
+  PlanCheckIn, PlanConstraints, PlanDraftMessage, PlanGoalDraft, PlanOption, PlanReview, ReplanOption, SurpriseEvent,
+} from '../../shared/plans.ts';
+import type { Goal, Strategy, TxCategory } from '../../shared/types.ts';
+import type { HandledSurprise, PlanBasis } from '../engine/planTracking.ts';
 import { db, schema } from '../db/client.ts';
 import { newId, nowIso, round2 } from '../lib.ts';
 
@@ -37,8 +39,11 @@ function toDraft(row: DraftRow): PlanDraftRecord {
 }
 
 function toRecord(row: GoalRow): PlanGoalRecord {
-  const { startAmount, planMonthly, ...goal } = row;
-  return { goal, basis: startAmount === null ? null : { startAmount, plannedMonthly: planMonthly ?? null } };
+  const { startAmount, planMonthly, bufferMonthly, ...goal } = row;
+  return {
+    goal,
+    basis: startAmount === null ? null : { startAmount, plannedMonthly: planMonthly ?? null, bufferMonthly: bufferMonthly ?? null },
+  };
 }
 
 function toCheckIn(row: CheckInRow): PlanCheckIn {
@@ -89,6 +94,8 @@ export interface NewPlanGoal {
   sourceText: string | null;
   startAmount: number;
   planMonthly: number;
+  /** Surprise buffer inside the monthly amount (null = none). planMonthly is the goal portion (excludes it). */
+  bufferMonthly: number | null;
 }
 
 export type NewPlanStrategy = Omit<Strategy, 'id' | 'createdAt' | 'goalId' | 'userId'>;
@@ -107,7 +114,8 @@ export function acceptPlan(
     id: newId(), userId, kind: newGoal.kind, label: newGoal.label,
     targetAmount: newGoal.targetAmount === null ? null : round2(newGoal.targetAmount), targetDate: newGoal.targetDate,
     sourceText: newGoal.sourceText, status: 'active', startAmount: round2(newGoal.startAmount),
-    planMonthly: round2(newGoal.planMonthly), createdAt: now,
+    planMonthly: round2(newGoal.planMonthly),
+    bufferMonthly: newGoal.bufferMonthly === null ? null : round2(Math.max(0, newGoal.bufferMonthly)), createdAt: now,
   };
   const created: Strategy[] = strategies.map((s) => ({
     ...s, monthlyAmount: round2(s.monthlyAmount), targetAmount: s.targetAmount === null ? null : round2(s.targetAmount),
@@ -216,5 +224,88 @@ export function changeGoal(userId: string, goalId: string, change: GoalChange, e
       tx.delete(schema.planReviews).where(eq(schema.planReviews.goalId, goalId)).run();
     }
     tx.insert(schema.events).values({ id: newId(), userId, type: `plan_${change.action}`, payload: { ...event, goalId }, createdAt: now }).run();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Bends (surprises the user re-planned for)
+// ---------------------------------------------------------------------------
+
+/** Handled surprises for a goal, oldest first. */
+export function listBends(goalId: string): HandledSurprise[] {
+  return db.select().from(schema.planBends).where(eq(schema.planBends.goalId, goalId))
+    .orderBy(schema.planBends.createdAt).all()
+    .map((r) => ({ key: r.surpriseKey, surprise: r.surprise, kind: r.option.kind, covered: r.covered }));
+}
+
+/** What the user said to leave alone when the plan was built (the accepted draft's avoid list). */
+export function goalAvoidCategories(goalId: string): TxCategory[] {
+  const row = db.select({ constraints: schema.planDrafts.constraints }).from(schema.planDrafts)
+    .where(eq(schema.planDrafts.goalId, goalId)).orderBy(desc(schema.planDrafts.updatedAt)).get();
+  return row?.constraints.avoidCategories ?? [];
+}
+
+export interface BendWrite {
+  surpriseKey: string;
+  surprise: SurpriseEvent;
+  option: ReplanOption;
+  covered: number;
+  goal: { targetDate?: string | null; targetAmount?: number; planMonthly?: number };
+  strategyEnds: { id: string; endDate: string }[];
+  strategyAmounts: { id: string; monthlyAmount: number; endDate?: string; title?: string }[];
+  newStrategy: NewPlanStrategy | null;
+  event: Record<string, unknown>;
+}
+
+/**
+ * Applies a re-plan atomically: records the handled surprise (unique per goal + surprise), updates the goal and
+ * its strategies, adds a trim cap if any, and logs `plan_bent`. False (and nothing written) when this surprise
+ * was already handled.
+ */
+export function applyBend(userId: string, goalId: string, write: BendWrite): boolean {
+  const now = nowIso();
+  return db.transaction((tx) => {
+    const existing = tx.select({ id: schema.planBends.id }).from(schema.planBends)
+      .where(and(eq(schema.planBends.goalId, goalId), eq(schema.planBends.surpriseKey, write.surpriseKey))).get();
+    if (existing) return false;
+    const txId = write.surprise.transactionId;
+    const txExists = txId !== null
+      && tx.select({ id: schema.transactions.id }).from(schema.transactions)
+        .where(and(eq(schema.transactions.id, txId), eq(schema.transactions.userId, userId))).get() !== undefined;
+    const bendId = newId();
+    tx.insert(schema.planBends).values({
+      id: bendId, goalId, transactionId: txExists ? txId : null, surpriseKey: write.surpriseKey,
+      surprise: write.surprise, option: write.option, covered: round2(Math.max(0, write.covered)), createdAt: now,
+    }).run();
+    const g = write.goal;
+    const goalSet: Partial<typeof schema.goals.$inferInsert> = {};
+    if (g.targetDate !== undefined) goalSet.targetDate = g.targetDate;
+    if (g.targetAmount !== undefined) goalSet.targetAmount = round2(g.targetAmount);
+    if (g.planMonthly !== undefined) goalSet.planMonthly = round2(g.planMonthly);
+    if (Object.keys(goalSet).length > 0) {
+      tx.update(schema.goals).set(goalSet).where(and(eq(schema.goals.id, goalId), eq(schema.goals.userId, userId))).run();
+    }
+    for (const s of write.strategyEnds) {
+      tx.update(schema.strategies).set({ endDate: s.endDate })
+        .where(and(eq(schema.strategies.id, s.id), eq(schema.strategies.goalId, goalId))).run();
+    }
+    for (const s of write.strategyAmounts) {
+      tx.update(schema.strategies).set({ monthlyAmount: round2(s.monthlyAmount), ...(s.endDate ? { endDate: s.endDate } : {}), ...(s.title ? { title: s.title } : {}) })
+        .where(and(eq(schema.strategies.id, s.id), eq(schema.strategies.goalId, goalId))).run();
+    }
+    let createdStrategyId: string | null = null;
+    if (write.newStrategy) {
+      createdStrategyId = newId();
+      const ns = write.newStrategy;
+      tx.insert(schema.strategies).values({
+        ...ns, monthlyAmount: round2(ns.monthlyAmount), targetAmount: ns.targetAmount === null ? null : round2(ns.targetAmount),
+        id: createdStrategyId, userId, goalId, createdAt: now,
+      }).run();
+    }
+    tx.insert(schema.events).values({
+      id: newId(), userId, type: 'plan_bent',
+      payload: { ...write.event, goalId, bendId, surpriseKey: write.surpriseKey, createdStrategyId }, createdAt: now,
+    }).run();
+    return true;
   });
 }

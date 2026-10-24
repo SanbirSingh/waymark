@@ -6,6 +6,7 @@ import { ProgressLine } from '../charts/ProgressLine';
 import { VerdictPill } from '../status';
 import { WhyBreakdownView } from '../WhyBreakdownView';
 import { BlockCard } from './BlockCard';
+import { TrueCostPanel } from '../TrueCostPanel';
 
 export interface AffordBlockViewProps {
   block: AffordBlock;
@@ -27,6 +28,7 @@ export function AffordBlockView({ block }: AffordBlockViewProps): ReactNode {
   const line = first ? pathText(first) : undefined;
   return (
     <BlockCard title={`${r.item} · ${money(r.price)}`} aside={<VerdictPill verdict={r.verdict} />} footnote={line}>
+      {r.trueCost ? <TrueCostPanel tc={r.trueCost} /> : null}
       <div className="space-y-2">
         <ProgressLine
           value={f(r.cushionAfter)} from={f(r.cushionBefore)} band={{ from: f(r.cushionTargetLow), to: f(r.cushionTargetHigh) }}

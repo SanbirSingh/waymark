@@ -17,7 +17,7 @@ const { seed } = await import('../db/seed.ts');
 seed(db);
 const { FakeProvider, failing } = await import('../ai/fakeProvider.ts');
 const plans = await import('./plans.ts');
-const { addMonths } = await import('../engine/dates.ts');
+const { addDays, addMonths } = await import('../engine/dates.ts');
 const { today } = await import('./context.ts');
 
 const JORDAN = 'demo-still-broke';
@@ -200,5 +200,81 @@ describe('accept → goal plan → tracking', () => {
 
   it('unknown goal is a 404', async () => {
     await expect(plans.goalPlan(JORDAN, goalId, failing())).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('plans that bend, not break (Marcus: a $640 dental bill 8 days ago, from the seed)', () => {
+  const MARCUS = 'demo-first-home';
+  let goalId = '';
+  const addSurprise = (id: string, amount: number, category: string, merchant: string): void => {
+    sqlite.prepare(`INSERT INTO transactions (id, user_id, date, amount, direction, merchant, category, source, created_at)
+      VALUES (?, ?, ?, ?, 'out', ?, ?, 'manual', ?)`).run(id, MARCUS, today(), amount, merchant, category, new Date().toISOString());
+  };
+
+  it('accepting a plan reserves a surprise buffer; the seeded surprise opens a bend', async () => {
+    const t1 = await plans.draftTurn(MARCUS, 'Save $40,000 for a down payment in 4 years', null, failing());
+    const rec = t1.options.find((o) => o.recommended);
+    const buffer = rec?.surpriseBuffer;
+    expect(buffer?.monthly).toBeGreaterThan(0);
+    expect(buffer?.monthly).toBeLessThanOrEqual((rec?.monthlyTotal ?? 0) * 0.4);
+    const view = await plans.acceptDraft(MARCUS, t1.draftId, rec?.id ?? '', failing());
+    goalId = view.goal.id;
+    expect(sqlite.prepare('SELECT plan_monthly AS p, buffer_monthly AS b FROM goals WHERE id = ?').get(goalId))
+      .toEqual({ p: (rec?.monthlyTotal ?? 0) - (buffer?.monthly ?? 0), b: buffer?.monthly });
+    expect(view.buffer).toMatchObject({ monthly: buffer?.monthly, balance: 0 });
+    expect(view.surprises[0]).toMatchObject({ label: 'Kits Dental Clinic', category: 'health', amount: 640, coveredByBuffer: 0 });
+    expect(view.bend?.surprise.amount).toBe(640);
+    expect(view.bend?.impact.shortfall).toBe(640);
+    expect(view.bend?.options.length).toBeGreaterThanOrEqual(2);
+    expect(view.bend?.options.filter((o) => o.recommended)).toHaveLength(1);
+  });
+
+  it('replan: 404 for an unknown option or another user; push_date moves the goal + strategy dates; handled once', async () => {
+    const before = await plans.goalPlan(MARCUS, goalId, failing());
+    const push = before.bend?.options.find((o) => o.kind === 'push_date');
+    const days = before.bend?.impact.daysLate ?? 0;
+    expect(push).toBeDefined();
+    await expect(plans.replanGoal(MARCUS, goalId, { optionId: 'nope' }, failing())).rejects.toMatchObject({ status: 404 });
+    await expect(plans.replanGoal(PRIYA, goalId, { optionId: push?.id ?? '' }, failing())).rejects.toMatchObject({ status: 404 });
+    const after = await plans.replanGoal(MARCUS, goalId, { optionId: push?.id ?? '' }, failing());
+    expect(after.bend).toBeNull();
+    expect(after.goal.targetDate).toBe(addDays(before.goal.targetDate ?? '', days));
+    expect(after.goal.targetDate).toBe(push?.newTargetDate);
+    for (const s of after.strategies) {
+      const old = before.strategies.find((b) => b.strategy.id === s.strategy.id);
+      expect(s.strategy.endDate).toBe(addDays(old?.strategy.endDate ?? '', days));
+    }
+    expect(after.surprises[0]).toMatchObject({ label: 'Kits Dental Clinic', coveredByBuffer: 0, uncovered: 640 });
+    expect(count('SELECT COUNT(*) AS c FROM plan_bends WHERE goal_id = ?', goalId)).toBe(1);
+    expect(count("SELECT COUNT(*) AS c FROM events WHERE type = 'plan_bent' AND user_id = ?", MARCUS)).toBe(1);
+    // The same surprise never prompts again; replanning now is a 409.
+    await expect(plans.replanGoal(MARCUS, goalId, { optionId: push?.id ?? '' }, failing())).rejects.toMatchObject({ status: 409 });
+    expect(count('SELECT COUNT(*) AS c FROM plan_bends WHERE goal_id = ?', goalId)).toBe(1);
+  });
+
+  it('raise_monthly raises the plan pace and the transfer; lower_target lowers the goal (one surprise each)', async () => {
+    addSurprise('marcus-vet', 450, 'pets', 'Kits Animal Hospital');
+    const v1 = await plans.goalPlan(MARCUS, goalId, failing());
+    expect(v1.bend?.surprise).toMatchObject({ transactionId: 'marcus-vet', amount: 450, label: 'Kits Animal Hospital' });
+    const raise = v1.bend?.options.find((o) => o.kind === 'raise_monthly');
+    expect(raise?.newMonthly).not.toBeNull();
+    const before = sqlite.prepare('SELECT plan_monthly AS p FROM goals WHERE id = ?').get(goalId) as { p: number };
+    const main = v1.strategies.find((s) => s.strategy.template === 'fhsa_contribution' || s.strategy.template === 'auto_transfer_payday');
+    const v2 = await plans.replanGoal(MARCUS, goalId, { optionId: raise?.id ?? '' }, failing());
+    const extra = (raise?.newMonthly ?? 0) - before.p;
+    expect(extra).toBeGreaterThan(0);
+    expect(sqlite.prepare('SELECT plan_monthly AS p FROM goals WHERE id = ?').get(goalId)).toEqual({ p: raise?.newMonthly });
+    const raised = v2.strategies.find((s) => s.strategy.id === main?.strategy.id)?.strategy;
+    expect(raised?.monthlyAmount).toBeCloseTo((main?.strategy.monthlyAmount ?? 0) + extra, 2);
+    expect(raised?.title).toContain(`$${(main?.strategy.monthlyAmount ?? 0) + extra}`);
+    expect(v2.bend).toBeNull();
+
+    addSurprise('marcus-car', 500, 'car_maintenance', 'Kal Tire');
+    const v3 = await plans.goalPlan(MARCUS, goalId, failing());
+    const lower = v3.bend?.options.find((o) => o.kind === 'lower_target');
+    expect(lower).toBeDefined();
+    const v4 = await plans.replanGoal(MARCUS, goalId, { optionId: lower?.id ?? '' }, failing());
+    expect(v4.goal.targetAmount).toBe(40000 - Math.ceil((v3.bend?.impact.shortfall ?? 0) / 10) * 10);
+    expect(count("SELECT COUNT(*) AS c FROM events WHERE type = 'plan_bent' AND user_id = ?", MARCUS)).toBe(3);
   });
 });

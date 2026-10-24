@@ -6,7 +6,7 @@ import type {
 } from '../../shared/api.ts';
 import { CATEGORY_KEYS } from '../../shared/categories.ts';
 import type { AskScoutRequest } from '../../shared/scout.ts';
-import type { AcceptPlanRequest, CloseGoalRequest, PlanDraftRequest } from '../../shared/plans.ts';
+import type { AcceptPlanRequest, CloseGoalRequest, PlanDraftRequest, ReplanRequest } from '../../shared/plans.ts';
 import type { CompleteMoveRequest, CreateMoveRequest } from '../../shared/accounts.ts';
 import type { ConfirmOccurrenceRequest, CreateRecurringRequest, RecurringFrequency } from '../../shared/recurring.ts';
 import type { AccountType, TxCategory } from '../../shared/types.ts';
@@ -30,7 +30,7 @@ export const onboardingSchema = z.object({
   dependents: z.number().int().min(0).max(20),
   monthlyTakeHome: money,
   payPattern: z.enum(['biweekly', 'semimonthly', 'monthly', 'irregular']),
-  monthlyEssentials: money,
+  monthlyEssentials: money.nullish(),
   balances: z.array(z.object({
     type: z.enum(ACCOUNT_TYPES),
     balance: money,
@@ -98,9 +98,34 @@ export const respondSuggestionSchema = z.object({
   snoozeHours: z.number().int().min(1).max(24 * 90).nullish(),
 }) satisfies z.ZodType<RespondSuggestionRequest>;
 
+const PURCHASE_KIND_KEYS = ['drive_trip', 'travel', 'subscription', 'device', 'vehicle', 'pet', 'event', 'fitness', 'home', 'other'] as const;
+const optCount = (max: number): z.ZodOptional<z.ZodNullable<z.ZodNumber>> => z.number().finite().positive().max(max).nullable().optional();
+
+/** Details the user confirmed or edited on a re-check (all optional; null = "not said"). */
+export const purchaseContextSchema = z.object({
+  kind: z.enum(PURCHASE_KIND_KEYS).optional(),
+  distanceKm: optCount(5000),
+  roundTrips: z.number().int().positive().max(365).nullable().optional(),
+  nights: z.number().int().positive().max(365).nullable().optional(),
+  people: z.number().int().positive().max(50).nullable().optional(),
+  international: z.boolean().nullable().optional(),
+  monthlyPrice: optCount(100_000),
+}).strict();
+
+/** A toggled / edited extra, or the user's own ('custom-<n>', which needs a label and an amount). */
+export const trueCostOverrideSchema = z.object({
+  id: z.string().regex(/^[a-z_]{1,32}$|^custom-[\w-]{1,20}$/),
+  label: z.string().trim().min(1).max(32).nullable(),
+  timing: z.enum(['one_time', 'monthly']).nullable(),
+  included: z.boolean(),
+  amount: z.number().finite().min(0).max(10_000_000).nullable(),
+}).refine((o) => !o.id.startsWith('custom-') || (o.label !== null && o.amount !== null), { message: 'Custom extras need a label and an amount' });
+
 export const affordSchema = z.object({
   item: z.string().trim().min(1).max(80),
   price: z.number().finite().positive().max(10_000_000),
+  context: purchaseContextSchema.nullish(),
+  overrides: z.array(trueCostOverrideSchema).max(12).nullish(),
 }) satisfies z.ZodType<AffordApiRequest>;
 
 export const goalSchema = z.object({
@@ -125,6 +150,10 @@ export const closeGoalSchema = z.object({
   action: z.enum(['close', 'extend', 'restart']),
   months: z.number().int().min(1).max(12).optional(),
 }).refine((v) => v.action === 'extend' || v.months === undefined, 'months is only for extend') satisfies z.ZodType<CloseGoalRequest>;
+
+export const replanSchema = z.object({
+  optionId: z.string().min(1).max(64),
+}) satisfies z.ZodType<ReplanRequest>;
 
 // --- Recurring + moves ----------------------------------------------------------------
 

@@ -90,7 +90,7 @@ export async function askScout(userId: string, message: string, conversationId: 
   const suggestion = needsSuggestion
     ? syncSuggestions(userId, input, features, signals)[0] ?? null
     : null;
-  const ctx = { now: question.createdAt, suggestion, signals };
+  const ctx = { now: question.createdAt, suggestion, signals, question: question.text };
   const built = route.blocks.slice(0, MAX_BLOCKS)
     .map((req) => buildScoutBlock(req, input, features, ctx))
     .filter((b): b is ScoutBlock => b !== null);

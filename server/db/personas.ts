@@ -54,6 +54,19 @@ export interface TransferSpec {
   account: AccountType;
 }
 
+/**
+ * One unplanned cost (a "surprise") shortly before the run date, for the plans-that-bend demo. Dated `daysAgo`
+ * days before the run date but never before the 1st of the current month, so it stays out of the full months
+ * every plan is sized from and lands inside a plan started today's surprise window (planTracking.ts).
+ */
+export interface OneOffSpec {
+  daysAgo: number;
+  merchant: string;
+  category: TxCategory;
+  amount: number;
+  time: string;
+}
+
 export interface PersonaSpec {
   key: string;
   id: string;
@@ -77,6 +90,8 @@ export interface PersonaSpec {
     bills: BillSpec[];
     variable: VariableSpec[];
     transfers: TransferSpec[];
+    /** Recent one-off surprises (demo for "plans that bend"); added after generation so other rows don't change. */
+    oneOffs?: OneOffSpec[];
   };
 }
 
@@ -162,6 +177,8 @@ export const PERSONAS: PersonaSpec[] = [
         { category: 'household', merchants: ['Dollarama', 'Canadian Tire', 'Costco'], monthly: around(90), avgTicket: 30, pattern: 'random' },
       ],
       transfers: [{ merchant: 'Transfer to Savings', amount: 700, day: 16, account: 'savings' }],
+      // Plans that bend: a cracked-tooth dental bill 8 days ago (his usual health spend is ~$80/mo).
+      oneOffs: [{ daysAgo: 8, merchant: 'Kits Dental Clinic', category: 'health', amount: 640, time: '16:10' }],
     },
   },
   {

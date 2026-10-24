@@ -33,14 +33,31 @@
 //   · Check-ins for a month in 'free_up' (the month before it was not yet ≥ 0) judge the caps and the gap,
 //     not goal savings: closed + caps held = ahead; caps held + gap ≥ 10% smaller than at start = on track;
 //     otherwise behind (suggest adjusting when a cap missed twice or the gap is not shrinking).
-import type { GoalPlanView, PlanCheckIn, PlanPrediction, PlanReview } from '../../shared/plans.ts';
+// - Surprise buffer + bends (Oct 24, 2026; sizing/detection rules in surprises.ts):
+//   · Plans with a buffer (goals.buffer_monthly) count savings transfers MINUS the buffer set aside inside them
+//     (calendar-month fractions from the plan start; two-phase plans from Step 2), so following the plan exactly
+//     (transfer monthlyTotal) reads on track against plan_monthly = the goal portion.
+//   · Buffer balance = buffer set aside since then, capped at what was actually transferred to savings, minus what
+//     handled surprises took from it ("use buffer"). An estimate: the app can't see which pot paid the bill.
+//   · Surprises count from the plan start, plus up to 14 days before it in the same calendar month (the plan was
+//     sized from FULL past months that never saw them, and they come out of the first plan month's left-over).
+//     Newest 5 are shown; coveredByBuffer is what a handled one actually took from the buffer (0 until handled).
+//   · Bend = the newest UNHANDLED surprise from the last 60 days (older ones never re-prompt) when it puts the
+//     plan behind (amount > money already ahead of the plan pace) or would use > 50% of the buffer balance.
+//     Plan goals only (basis set), active goals only. A handled surprise is stored in plan_bends and never
+//     prompts again.
+//   · Check-in for a month with a handled surprise reads neutral: the re-plan absorbed it, so the month is judged
+//     on savings + the handled amount, suggestAdjust is false, and the line says what was done ("A $640 car
+//     repair came up; you used the buffer — still on track").
+import type { GoalPlanView, PlanBend, PlanCheckIn, PlanConstraints, PlanPrediction, PlanReview, ReplanOption, SurpriseBuffer, SurpriseEvent } from '../../shared/plans.ts';
 import type { SeriesPoint, TrendSignal } from '../../shared/insights.ts';
 import type { Features, Goal, Strategy, TrackStatus, TxCategory, WhyRow } from '../../shared/types.ts';
 import type { EngineInput } from './types.ts';
 import * as W from './why.ts';
 import { addDays, addMonths, daysBetween, localDate, monthBounds, monthKey, monthsBetween, shiftMonth } from './dates.ts';
 import { buildLedgers, computeFeatures, emergencyTargetAmount, monthlySurplus } from './features.ts';
-import { STEP_TWO_DELAY_MONTHS } from './goalPlans.ts';
+import { capCandidates, STEP_TWO_DELAY_MONTHS } from './goalPlans.ts';
+import { bendPlan, bufferBasis, detectSurprises, irregularHistory, surpriseKey, surpriseNoun, withinDays } from './surprises.ts';
 import { isEssentialCategory, isWantCategory } from './labels.ts';
 import { clamp, formatCad, round, safeDiv } from './format.ts';
 import { avalancheRate, avalancheTarget, MAX_HORIZON_MONTHS } from './projection.ts';
@@ -68,6 +85,8 @@ const SAVINGS_PLAN_TEMPLATES = new Set<Strategy['template']>(['auto_transfer_pay
 export interface PlanBasis {
   startAmount: number;
   plannedMonthly: number | null;
+  /** Surprise buffer set aside each month inside the plan's monthly amount (null/0 = none; see surprises.ts). */
+  bufferMonthly?: number | null;
 }
 
 export interface GoalProgress {
@@ -139,13 +158,46 @@ function movedBetween(moves: { date: string; amount: number }[], from: string, t
   return moves.filter((m) => m.date >= from && m.date <= to).reduce((s, m) => s + m.amount, 0);
 }
 
-function measureFor(goal: Goal, input: EngineInput, strategies: Strategy[]): Measure {
+/** Buffer money set aside per month (0 = none) and the day it starts (plan start; Step 2 for two-phase plans). */
+export function bufferAccrual(goal: Goal, strategies: Strategy[], input: EngineInput, basis: PlanBasis | null): { monthly: number; start: string } | null {
+  const monthly = basis?.bufferMonthly ?? 0;
+  if (!(monthly > 0) || goal.kind === 'pay_off_debt') return null;
+  const start = planStartOf(goal, linkedTo(goal, strategies));
+  const delay = shortfallAtStart(goal, input, basis) !== null ? STEP_TWO_DELAY_MONTHS : 0;
+  return { monthly, start: delay > 0 ? addMonths(start, delay) : start };
+}
+
+/** Buffer set aside between two dates (inclusive), by calendar-month fractions (a full month = exactly `monthly`). */
+export function bufferBetween(accrual: { monthly: number; start: string } | null, from: string, to: string): number {
+  if (!accrual) return 0;
+  const a = from > accrual.start ? from : accrual.start;
+  if (a > to) return 0;
+  let total = 0;
+  for (let m = monthKey(a); m <= monthKey(to); m = shiftMonth(m, 1)) {
+    const [first, last] = monthBounds(m);
+    const lo = a > first ? a : first;
+    const hi = to < last ? to : last;
+    const days = daysBetween(lo, hi) + 1;
+    total += (accrual.monthly * Math.max(0, days)) / (daysBetween(first, last) + 1);
+  }
+  return total;
+}
+
+/**
+ * Money toward the goal. Savings goals: net transfers to savings/investing (+ done one-time moves) MINUS the
+ * surprise buffer set aside inside the same transfers (buffer plans only; see surprises.ts), never below 0.
+ */
+function measureFor(goal: Goal, input: EngineInput, strategies: Strategy[], basis: PlanBasis | null = null): Measure {
   const moves = goalMoves(goal, strategies, input);
   const moveDates = moves.map((m) => m.date);
   if (goal.kind !== 'pay_off_debt') {
+    const accrual = bufferAccrual(goal, strategies, input, basis);
     return {
       isDebt: false, interestMonthly: 0, moveDates,
-      between: (from, to) => netOut(input.transactions, SAVINGS_CATEGORIES, from, to) + movedBetween(moves, from, to),
+      between: (from, to) => {
+        const raw = netOut(input.transactions, SAVINGS_CATEGORIES, from, to) + movedBetween(moves, from, to);
+        return accrual ? Math.max(0, raw - bufferBetween(accrual, from, to)) : raw;
+      },
     };
   }
   const account = avalancheTarget(input.accounts);
@@ -212,33 +264,33 @@ function statusFor(contributed: number, expected: number, elapsedDays: number, r
  */
 export function goalProgress(goal: Goal, strategies: Strategy[], input: EngineInput, features: Features, basis: PlanBasis | null = null): GoalProgress {
   const raw = rawGoalProgress(goal, strategies, input, features, basis);
-  return { ...raw, status: paceStatus(goal, raw, strategies, input) };
+  return { ...raw, status: paceStatus(goal, raw, strategies, input, basis) };
 }
 
 /** Months to reach the target at the prediction's pace; null = no prediction (pace ≤ 0 or > 36 months). */
-function predictedMonths(goal: Goal, progress: GoalProgress, strategies: Strategy[], input: EngineInput): number | null {
+function predictedMonths(goal: Goal, progress: GoalProgress, strategies: Strategy[], input: EngineInput, basis: PlanBasis | null): number | null {
   if (progress.target === null) return null;
   const remaining = Math.max(0, progress.target - progress.current);
   if (remaining <= 0) return 0;
-  const pace = paceOf(goal, strategies, input, progress.planStart, progress.plannedMonthly).pace;
+  const pace = paceOf(goal, strategies, input, progress.planStart, progress.plannedMonthly, basis).pace;
   if (!(pace > 0)) return null;
   const months = remaining / pace;
   return months <= MAX_PREDICT_MONTHS ? months : null;
 }
 
 /** Status that agrees with the prediction (see the header): no prediction → not started / behind. */
-function paceStatus(goal: Goal, progress: GoalProgress, strategies: Strategy[], input: EngineInput): TrackStatus {
+function paceStatus(goal: Goal, progress: GoalProgress, strategies: Strategy[], input: EngineInput, basis: PlanBasis | null): TrackStatus {
   if (progress.target !== null && progress.current >= progress.target - 0.005) return progress.status;
   const noPrediction = progress.target === null
-    ? paceOf(goal, strategies, input, progress.planStart, progress.plannedMonthly).pace <= 0
-    : predictedMonths(goal, progress, strategies, input) === null;
+    ? paceOf(goal, strategies, input, progress.planStart, progress.plannedMonthly, basis).pace <= 0
+    : predictedMonths(goal, progress, strategies, input, basis) === null;
   if (noPrediction) return goal.targetDate ? 'behind' : 'not_started';
   return progress.status;
 }
 
 function rawGoalProgress(goal: Goal, strategies: Strategy[], input: EngineInput, features: Features, basis: PlanBasis | null): GoalProgress {
   const linked = linkedTo(goal, strategies);
-  const measure = measureFor(goal, input, strategies);
+  const measure = measureFor(goal, input, strategies, basis);
   const planStart = planStartOf(goal, linked);
   const plan = plannedMonthly(goal, strategies, input, features, basis);
   if (basis === null && linked.length === 0) {
@@ -390,9 +442,11 @@ export interface Paces {
 }
 
 /** The prediction's pace: average over full plan months, else the plan's own pace. Shared with the status. */
-function paceOf(goal: Goal, strategies: Strategy[], input: EngineInput, planStart: string, plannedMonthly: number): { pace: number; monthly: number[]; months: string[] } {
+function paceOf(
+  goal: Goal, strategies: Strategy[], input: EngineInput, planStart: string, plannedMonthly: number, basis: PlanBasis | null = null,
+): { pace: number; monthly: number[]; months: string[] } {
   const months = fullPlanMonths(planStart, input.today);
-  const measure = measureFor(goal, input, strategies);
+  const measure = measureFor(goal, input, strategies, basis);
   const monthly = months.map((m) => {
     const [from, to] = monthBounds(m);
     return money(measure.between(from, to));
@@ -402,8 +456,10 @@ function paceOf(goal: Goal, strategies: Strategy[], input: EngineInput, planStar
 }
 
 /** Habit-based pace and its range, from full months since the plan started. */
-export function planPaces(goal: Goal, strategies: Strategy[], input: EngineInput, features: Features, progress: GoalProgress): Paces {
-  const { pace, monthly, months } = paceOf(goal, strategies, input, progress.planStart, progress.plannedMonthly);
+export function planPaces(
+  goal: Goal, strategies: Strategy[], input: EngineInput, features: Features, progress: GoalProgress, basis: PlanBasis | null = null,
+): Paces {
+  const { pace, monthly, months } = paceOf(goal, strategies, input, progress.planStart, progress.plannedMonthly, basis);
   const fromHistory = monthly.length >= 1;
   const share = monthly.length < 3 ? SPREAD_SHARE_EARLY : SPREAD_SHARE;
   const spread = Math.max(stdDev(monthly), pace * share, SPREAD_MIN);
@@ -461,7 +517,7 @@ export function predictPlan(
 ): PlanPrediction {
   const scoped = { ...input, today };
   const progress = goalProgress(goal, strategies, scoped, features, basis);
-  const paces = planPaces(goal, strategies, scoped, features, progress);
+  const paces = planPaces(goal, strategies, scoped, features, progress, basis);
   const info = planPhase(goal, strategies, scoped, features, basis);
   const rows = basisRows(progress, paces, signals, phaseRow(info, scoped, fullPlanMonths(progress.planStart, today)));
   if (progress.target === null) return { likelyDate: null, earlyDate: null, lateDate: null, onTimeChance: null, basis: rows };
@@ -494,8 +550,8 @@ export function planSeries(
 ): PlanSeries {
   const scoped = { ...input, today };
   const progress = goalProgress(goal, strategies, scoped, features, basis);
-  const paces = planPaces(goal, strategies, scoped, features, progress);
-  const measure = measureFor(goal, scoped, strategies);
+  const paces = planPaces(goal, strategies, scoped, features, progress, basis);
+  const measure = measureFor(goal, scoped, strategies, basis);
   const start = progress.planStart;
   const target = progress.target;
   const base = progress.startAmount + (start > goalStart(goal) ? measure.between(goalStart(goal), addDays(start, -1)) : 0);
@@ -560,8 +616,10 @@ const CHECK_TONE: Record<TrackStatus, WhyRow['tone']> = { ahead: 'positive', on_
 export function monthlyCheckIn(
   goal: Goal, strategies: Strategy[], month: string, input: EngineInput, features: Features, signals: TrendSignal[],
   basis: PlanBasis | null = null,
+  /** Surprises the user already handled with a re-plan (any month); a month with one reads neutral. */
+  handled: HandledSurprise[] = [],
 ): PlanCheckIn {
-  const measure = measureFor(goal, input, strategies);
+  const measure = measureFor(goal, input, strategies, basis);
   const progress = goalProgress(goal, strategies, input, features, basis);
   const [from, to] = monthBounds(month);
   const actual = money(measure.between(from, to));
@@ -580,6 +638,10 @@ export function monthlyCheckIn(
 
   const cumulative = progress.startAmount + (to >= goalStart(goal) ? measure.between(goalStart(goal), to) : 0);
   const name = monthName(month);
+  const handledHere = handled.filter((h) => monthKey(h.surprise.date) === month);
+  if (handledHere.length > 0) {
+    return handledCheckIn(month, name, actual, expected, cumulative, progress, handledHere, caps);
+  }
   const now: WhyRow[] = [
     W.row(`${progress.isDebt ? 'Paid down' : 'Saved'} in ${name}`, W.cad(actual), CHECK_TONE[status]),
     W.row('Plan', W.cad(expected)),
@@ -599,6 +661,40 @@ export function monthlyCheckIn(
     note: null,
     suggestAdjust: behindBy >= ADJUST_BEHIND || missedTwice,
   };
+}
+
+const HANDLED_PHRASE: Record<ReplanOption['kind'], string> = {
+  use_buffer: 'you used the buffer',
+  push_date: 'you moved the date a little',
+  trim_category: 'a short trim covers it',
+  raise_monthly: 'a small top-up covers it',
+  lower_target: 'you eased the target a little',
+};
+
+/** A month where a surprise came up and was handled: judged on savings + the handled amount, never scolding. */
+function handledCheckIn(
+  month: string, name: string, actual: number, expected: number, cumulative: number, progress: GoalProgress,
+  handledHere: HandledSurprise[], caps: CapRecord[],
+): PlanCheckIn {
+  const absorbed = money(handledHere.reduce((s, h) => s + h.surprise.amount, 0));
+  const status = checkStatus(actual + absorbed, expected);
+  const tone: WhyRow['tone'] = status === 'behind' ? null : 'positive';
+  const now: WhyRow[] = [
+    W.row(`${progress.isDebt ? 'Paid down' : 'Saved'} in ${name}`, W.cad(actual), tone),
+    W.row('Plan', W.cad(expected)),
+    W.row('Surprise handled', W.cad(absorbed)),
+  ];
+  const cap = caps[0];
+  const capMonth = cap?.months[cap.months.length - 1];
+  if (cap && capMonth) {
+    now.push(W.row(W.categoryName(cap.strategy.category ?? 'other'), `${formatCad(capMonth.spend)} / ${formatCad(cap.strategy.monthlyAmount)}`, capMonth.under ? 'positive' : null));
+  }
+  const expectedRows: WhyRow[] = [W.row('Total so far', W.cad(progress.target !== null ? Math.min(cumulative, progress.target) : cumulative))];
+  if (progress.target !== null) expectedRows.push(W.row('Left to go', W.cad(Math.max(0, progress.target - cumulative))));
+  const first = handledHere[handledHere.length - 1] as HandledSurprise;
+  const lead = `A ${formatCad(first.surprise.amount)} ${surpriseNoun(first.surprise.category)} came up; ${HANDLED_PHRASE[first.kind]}`;
+  const because = status === 'behind' ? `${lead}.` : `${lead} — still on track.`;
+  return { month, status, why: W.why(now, expectedRows, because), note: null, suggestAdjust: false };
 }
 
 /** Step-1 check-in: did the caps hold, and is the monthly gap closing? (Not goal savings.) */
@@ -714,7 +810,7 @@ export function planReview(
 ): PlanReview | null {
   const scoped = { ...input, today };
   const progress = goalProgress(goal, strategies, scoped, features, basis);
-  const measure = measureFor(goal, scoped, strategies);
+  const measure = measureFor(goal, scoped, strategies, basis);
   const target = progress.target;
   const reachedDate = target !== null && progress.current >= target - 0.005
     ? reachedOn(goal, scoped, measure, progress.startAmount, target) ?? today : null;
@@ -750,4 +846,107 @@ export function planReview(
     why: W.why(now, expected, reviewBecause(outcome, contributions)),
     note: null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Surprise buffer + bends (see the header and surprises.ts)
+// ---------------------------------------------------------------------------
+
+/** A surprise the user already re-planned for (stored in plan_bends). */
+export interface HandledSurprise {
+  key: string;                         // surpriseKey(): 'tx:<id>' or 'cat:<category>:<YYYY-MM>'
+  surprise: SurpriseEvent;
+  kind: ReplanOption['kind'];
+  covered: number;                     // what it took from the buffer (use_buffer only, else 0)
+}
+
+export interface PlanSurprises {
+  buffer: SurpriseBuffer | null;
+  surprises: SurpriseEvent[];          // newest first, ≤ 5
+  bend: PlanBend | null;
+}
+
+export const PRE_START_GRACE_DAYS = 14;
+export const BEND_RECENT_DAYS = 60;
+const BEND_BUFFER_SHARE = 0.5;
+const MAX_SURPRISES = 5;
+
+/** Surprises count from the plan start, or up to 14 days before it within the same calendar month. */
+export function surprisesSince(planStart: string): string {
+  const grace = addDays(planStart, -PRE_START_GRACE_DAYS);
+  const monthStart = monthBounds(monthKey(planStart))[0];
+  return grace > monthStart ? grace : monthStart;
+}
+
+/** Estimated buffer: set aside since it started (capped at what reached savings) minus what handled surprises took. */
+export function bufferNow(
+  goal: Goal, strategies: Strategy[], input: EngineInput, basis: PlanBasis | null, handled: HandledSurprise[],
+): SurpriseBuffer | null {
+  const accrual = bufferAccrual(goal, strategies, input, basis);
+  if (!accrual) return null;
+  const today = input.today;
+  const setAside = bufferBetween(accrual, accrual.start, today);
+  const saved = today >= accrual.start
+    ? netOut(input.transactions, SAVINGS_CATEGORIES, accrual.start, today) + movedBetween(goalMoves(goal, strategies, input), accrual.start, today)
+    : 0;
+  const covered = handled.reduce((s, h) => s + Math.max(0, h.covered), 0);
+  const history = irregularHistory(input);
+  return {
+    monthly: accrual.monthly,
+    basis: history ? bufferBasis(history, accrual.monthly) : `${formatCad(accrual.monthly)}/mo set aside for surprises`,
+    balance: money(Math.max(0, Math.min(setAside, Math.max(0, saved)) - covered)),
+  };
+}
+
+/**
+ * The plan's buffer, its recent surprises (handled ones carry what they took from the buffer) and, when the
+ * newest unhandled surprise puts the plan behind or would use over half the buffer, the ways to bend it.
+ */
+export function planSurprises(
+  goal: Goal, strategies: Strategy[], input: EngineInput, features: Features, signals: TrendSignal[], today: string,
+  basis: PlanBasis | null = null, handled: HandledSurprise[] = [], avoidCategories: TxCategory[] = [],
+): PlanSurprises {
+  const scoped = { ...input, today };
+  const progress = goalProgress(goal, strategies, scoped, features, basis);
+  const buffer = bufferNow(goal, strategies, scoped, basis, handled);
+  const since = surprisesSince(progress.planStart);
+  const byKey = new Map(handled.map((h) => [h.key, h]));
+  const detected = detectSurprises(goal, strategies, scoped, since, features);
+  const seen = new Set(detected.map((e) => surpriseKey(e)));
+  const all: SurpriseEvent[] = [
+    ...detected.map((e) => {
+      const h = byKey.get(surpriseKey(e));
+      if (!h) return e;
+      const covered = money(Math.min(e.amount, Math.max(0, h.covered)));
+      return { ...e, coveredByBuffer: covered, uncovered: money(e.amount - covered) };
+    }),
+    // Handled surprises no longer detected (e.g. the transaction was edited) still show in the history.
+    ...handled.filter((h) => !seen.has(h.key) && h.surprise.date >= since).map((h) => h.surprise),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
+
+  let bend: PlanBend | null = null;
+  const open = all.find((e) => !byKey.has(surpriseKey(e)) && withinDays(e.date, today, BEND_RECENT_DAYS));
+  if (open && basis !== null && goal.status === 'active') {
+    const delay = shortfallAtStart(goal, scoped, basis) !== null ? STEP_TWO_DELAY_MONTHS : 0;
+    const elapsed = Math.max(0, monthsBetween(progress.planStart, today) - delay);
+    const slack = Math.max(0, progress.current - progress.startAmount - progress.plannedMonthly * elapsed);
+    const balance = buffer?.balance ?? 0;
+    const behind = open.amount > slack + 0.005;
+    const heavy = balance > 0 && Math.min(open.amount, balance) > balance * BEND_BUFFER_SHARE;
+    if (behind || heavy) {
+      const constraints: PlanConstraints = { maxMonthly: null, targetDate: null, avoidCategories, noCuts: false, preferTemplates: [] };
+      const linked = linkedTo(goal, strategies);
+      const candidate = bendPlan(goal, strategies, open, buffer, scoped, features, signals, today, {
+        plannedMonthly: progress.plannedMonthly,
+        monthlyTotal: progress.plannedMonthly + (buffer?.monthly ?? 0),
+        slack,
+        current: progress.current,
+        trimCandidates: capCandidates(features, signals, constraints, true),
+        cappedCategories: linked.filter((s) => s.template === 'category_cap' && s.status === 'active' && s.category !== null)
+          .map((s) => s.category as TxCategory),
+      });
+      bend = candidate.options.length > 0 ? candidate : null;
+    }
+  }
+  return { buffer, surprises: all.slice(0, MAX_SURPRISES), bend };
 }

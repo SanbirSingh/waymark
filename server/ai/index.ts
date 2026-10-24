@@ -28,3 +28,5 @@ export type { FrameScoutInput } from './tasks/scoutFrame.ts';
 export { parsePlanTurn, fallbackPlanTurn, framePlanReply, checkInNote, reviewNote } from './tasks/planChat.ts';
 export type { PlanTurnInput, PlanTurn, PlanPace, PlanIntent, PlanNoteInput } from './tasks/planChat.ts';
 export { trendNote } from './tasks/trendNote.ts';
+export { classifyPurchase, fallbackClassify } from './tasks/classifyPurchase.ts';
+export type { ClassifyPurchaseInput } from './tasks/classifyPurchase.ts';

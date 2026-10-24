@@ -25,7 +25,7 @@ interface QuestionBase {
 
 export type OnboardingQuestion =
   | (QuestionBase & { input: 'text'; field: 'displayName' | 'goalText'; placeholder: string })
-  | (QuestionBase & { input: 'number'; field: 'age' | 'dependents' | 'monthlyTakeHome' | 'monthlyEssentials'; min: number; max: number; prefix?: '$'; suffix?: string })
+  | (QuestionBase & { input: 'number'; field: 'age' | 'dependents' | 'monthlyTakeHome'; min: number; max: number; prefix?: '$'; suffix?: string })
   | (QuestionBase & { input: 'single'; field: 'province'; choices: Choice<Province>[] })
   | (QuestionBase & { input: 'single'; field: 'housing'; choices: Choice<Housing>[] })
   | (QuestionBase & { input: 'single'; field: 'payPattern'; choices: Choice<PayPattern>[] })
@@ -109,12 +109,8 @@ export const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
       { value: 'irregular', label: 'It varies', hint: 'Freelance, gig, commission, shifts' },
     ],
   },
-  {
-    id: 'essentials', step: 'money_flow', input: 'number', field: 'monthlyEssentials', min: 0, max: 100000, prefix: '$', suffix: '/ month',
-    prompt: 'Roughly what do your must-pay costs add up to each month?',
-    why: 'Rent, bills, groceries, transport, minimum payments. This sets your safety-cushion target.',
-    feeds: 'monthlyEssentials, cushionMonths, affordability checks',
-  },
+  // No "what do your must-pay costs add up to?" question: users shouldn't have to do that math.
+  // The server starts from an estimate (engine/essentials.ts) and replaces it with detected bills + logged spending.
 
   // --- What you have and owe -----------------------------------------------
   {

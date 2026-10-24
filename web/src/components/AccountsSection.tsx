@@ -20,14 +20,31 @@ function sublabel(v: AccountView): string {
   if (isDebtType(a.type)) {
     const parts: string[] = [];
     if (a.interestRate !== null) parts.push(`${a.interestRate}%`);
-    if (v.monthlyInterest !== null) parts.push(`~${money(v.monthlyInterest)}/mo interest`);
+    if (v.monthlyInterest !== null) parts.push(`~${money(Math.round(v.monthlyInterest))}/mo interest`);
     return parts.length > 0 ? parts.join(' · ') : ACCOUNT_LABELS[a.type];
   }
   if (v.roomLeft !== null) return `Room ~${money(v.roomLeft)}`;
   return ACCOUNT_LABELS[a.type];
 }
 
-/** Home: net worth, then Cash / Registered / Debt rows, "open a TFSA" prompts and planned moves. */
+const OPEN_KEY = 'waymark.accounts.open';
+
+/** Which account groups the viewer expanded last time (per-browser convenience; safe to lose). */
+function readOpenGroups(): Record<string, boolean> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '{}');
+    if (typeof parsed !== 'object' || parsed === null) return {};
+    return Object.fromEntries(Object.entries(parsed).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
+  } catch {
+    return {};
+  }
+}
+
+function writeOpenGroups(open: Record<string, boolean>): void {
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify(open)); } catch { /* storage unavailable: keep in memory only */ }
+}
+
+/** Home: net worth, then collapsible Cash / Registered / Debt groups, "open a TFSA" prompts and planned moves. */
 export function AccountsSection({ userId }: { userId: string }): ReactNode {
   const navigate = useNavigate();
   const toast = useToast();
@@ -35,6 +52,10 @@ export function AccountsSection({ userId }: { userId: string }): ReactNode {
   const accountsList = useApi(() => api.listAccounts(userId), [userId]);
   const [explain, setExplain] = useState<MissingAccount | null>(null);
   const [doing, setDoing] = useState<AccountMove | null>(null);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(readOpenGroups);
+  const toggleGroup = (group: string): void => {
+    setOpenGroups((prev) => { const next = { ...prev, [group]: !prev[group] }; writeOpenGroups(next); return next; });
+  };
   const o = overview.data;
 
   const markDone = async (m: AccountMove): Promise<void> => {
@@ -53,7 +74,7 @@ export function AccountsSection({ userId }: { userId: string }): ReactNode {
           <div className="flex items-end justify-between gap-3">
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted">Net worth</p>
-              <BigMoney value={o.netWorth} className="text-4xl" />
+              <BigMoney value={Math.round(o.netWorth)} className="text-4xl" />
               {o.netWorthChange30d !== null ? (
                 <p className={`inline-flex items-center gap-1 text-sm font-semibold ${o.netWorthChange30d >= 0 ? 'text-positive' : 'text-caution'}`}>
                   <Icon name={o.netWorthChange30d >= 0 ? 'trending-up' : 'trending-down'} size={14} />
@@ -64,22 +85,39 @@ export function AccountsSection({ userId }: { userId: string }): ReactNode {
             <Sparkline values={o.netWorthHistory.map((h) => h.value)} width={96} height={36} label="Net worth by month" />
           </div>
 
-          {o.groups.map((g) => (
-            <div key={g.group} className="space-y-1">
-              <p className="flex items-baseline justify-between text-xs font-semibold uppercase tracking-wide text-muted"><span>{g.label}</span><span className="money normal-case">{g.group === 'debt' ? '−' : ''}{money(g.total)}</span></p>
-              <ul className="divide-y divide-border">
-                {g.accounts.map((v) => (
-                  <ListRow key={v.account.id} icon={ACCOUNT_ICONS[v.account.type]} title={v.account.name} sub={sublabel(v)}
-                    right={`${v.group === 'debt' ? '−' : ''}${money(v.balance)}`} rightSub={v.isEstimate ? 'est.' : undefined}
-                    onClick={() => navigate(`/accounts/${v.account.id}`)} />
-                ))}
-              </ul>
-            </div>
-          ))}
+          <div className="divide-y divide-border border-t border-border">
+            {o.groups.map((g) => {
+              const open = openGroups[g.group] === true;
+              const panelId = `acc-group-${g.group}`;
+              return (
+                <div key={g.group}>
+                  <button type="button" onClick={() => toggleGroup(g.group)} aria-expanded={open} aria-controls={panelId}
+                    className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-base font-semibold">{g.label}</span>
+                      <span className="block text-sm text-muted">{g.accounts.length} {g.accounts.length === 1 ? 'account' : 'accounts'}</span>
+                    </span>
+                    <span className="money shrink-0 text-base font-bold">{g.group === 'debt' ? '−' : ''}{money(Math.round(g.total))}</span>
+                    <Icon name="chevron-right" size={18} className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
+                  </button>
+                  {open ? (
+                    <ul id={panelId} className="divide-y divide-border pb-2 pl-2">
+                      {g.accounts.map((v) => (
+                        <ListRow key={v.account.id} icon={ACCOUNT_ICONS[v.account.type]} title={v.account.name} sub={sublabel(v)}
+                          right={`${v.group === 'debt' ? '−' : ''}${money(Math.round(v.balance))}`} rightSub={v.isEstimate ? 'est.' : undefined}
+                          onClick={() => navigate(`/accounts/${v.account.id}`)} />
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
 
           {o.missing.map((m) => (
-            <button key={m.type} type="button" onClick={() => setExplain(m)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-dashed border-border-strong px-4 text-left">
-              <Icon name="plus" size={18} /><span className="flex-1 text-sm font-semibold">{m.label}</span><span className="text-sm text-muted">{m.note}</span>
+            <button key={m.type} type="button" onClick={() => setExplain(m)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-dashed border-border-strong px-4 py-3 text-left">
+              <Icon name="plus" size={18} className="shrink-0" />
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{m.label}</span><span className="block text-xs text-muted">{m.note}</span></span>
             </button>
           ))}
 

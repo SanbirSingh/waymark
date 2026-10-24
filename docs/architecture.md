@@ -56,3 +56,10 @@ docs/           Goals, architecture, design system.
 - Relative imports with `.ts` extensions (Node 24 runs TS natively for scripts).
 - Tests live next to code as `*.test.ts` (Vitest).
 - Git: initialize with a personal identity (`git config user.email <personal>` inside the repo) before the first commit — never the work identity. `.gitignore` already excludes data/, uploads, backups and node_modules.
+
+## Git workflow (agents + teammates)
+- `main` is the integration branch. Nothing is pushed to GitHub unless the owner asks.
+- Each agent works in its **own git worktree on its own branch** named `agent/<feature>` (teammates use their own prefix, e.g. `rosheen/…`). Agents commit only to their branch; the coordinator reviews the diff, runs `pnpm test` + `pnpm typecheck` on the branch, and merges into `main` locally.
+- `shared/` contracts are owned by the coordinator. A branch that needs a contract change says so in its report instead of editing `shared/` silently.
+- Worktrees don't share runtime state: in a worktree run `pnpm install` (fast, pnpm store), then `pnpm db:reset --force` for its own `data/app.db`, and use free ports (`WAYMARK_PORT=88xx`, `pnpm vite --port 51xx --strictPort`). Never stop servers you didn't start.
+- Commit identity is repo-local (personal); never change git or gh global config.

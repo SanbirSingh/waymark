@@ -29,12 +29,20 @@ const pathNumbers = (p: PathToYes): number[] => {
 export function fallbackAffordability(i: ExplainAffordabilityInput): string {
   const r = i.result;
   const direct = i.nudgeStyle === 'direct';
+  const path = r.pathsToYes[0] ? ` ${pathText(r.pathsToYes[0])}` : '';
+  // Small purchases are judged against the month (and true costs/monthly costs are in the engine's first
+  // reason): lead with that reason instead of cushion months.
+  const smallOrTrueCost = r.why.expected[0]?.label === 'Paid from' || (r.trueCost !== null && r.reasons[0]?.includes(' really cost'));
+  if (smallOrTrueCost && r.reasons[0]) {
+    const word = r.verdict === 'comfortable' ? (direct ? 'Yes.' : 'Good news.')
+      : r.verdict === 'stretch' ? 'This is a stretch.' : direct ? 'This would hurt.' : 'This one would be tough right now.';
+    return `${word} ${r.reasons[0]}${path}`;
+  }
   const lead = r.verdict === 'comfortable'
     ? `${direct ? 'Yes.' : 'Good news.'} ${r.item} at ${fmtMoney(r.price)} fits your plan, and your cushion stays at about ${fmt1(r.monthsOfEssentialsAfter)} months of essentials.`
     : r.verdict === 'stretch'
       ? `This is a stretch. Buying ${r.item} for ${fmtMoney(r.price)} is doable, but it leaves your cushion at about ${fmt1(r.monthsOfEssentialsAfter)} months of essentials.`
       : `${direct ? 'This would hurt.' : 'This one would be tough right now.'} Paying ${fmtMoney(r.price)} for ${r.item} would leave your cushion at about ${fmt1(r.monthsOfEssentialsAfter)} months of essentials.`;
-  const path = r.pathsToYes[0] ? ` ${pathText(r.pathsToYes[0])}` : '';
   return `${lead}${path}`;
 }
 

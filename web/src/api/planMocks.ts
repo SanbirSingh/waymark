@@ -51,7 +51,8 @@ function buildOption(userId: string, label: PlanOption['label'], monthly: number
   const why: WhyBreakdown = { now: [row('Left over', `${money0(left)}/mo`), row('Goal', money0(target))], expected: [row('Per month', `${money0(monthly)}/mo`), row('Done by', finish ? new Date(finish).toLocaleDateString('en-CA', { month: 'short', year: 'numeric' }) : 'Not yet', meets === false ? 'caution' : 'positive')], because: label === 'Steady' ? 'Smallest monthly step, takes longest.' : label === 'Faster' ? 'Biggest monthly step, done soonest.' : 'Best fit for your date and budget.' };
   const two = userId === 'demo-jordan';
   const phaseOne: PlanOption['phaseOne'] = two ? { shortfall: 355, freesPerMonth: label === 'Steady' ? 225 : label === 'Balanced' ? 285 : 405, components: [{ template: 'category_cap', title: 'Cap food delivery at $380 a month', monthlyAmount: label === 'Steady' ? 160 : 210, category: 'food_delivery', capAmount: 380, steps: STEPS }, { template: 'category_cap', title: 'Cap restaurants & coffee at $230 a month', monthlyAmount: label === 'Steady' ? 65 : 95, category: 'restaurants', capAmount: 230, steps: STEPS }], closesGap: label === 'Faster', step2Monthly: label === 'Faster' ? 49 : 0 } : null;
-  return { id: nid('opt'), phaseOne, useSavings: null, label, recommended, components: comps, monthlyTotal: monthly, finishDate: finish, meetsTargetDate: meets, projection, fit, why };
+  const surpriseBuffer = { monthly: Math.max(10, Math.round(monthly * 0.15 / 5) * 5), basis: 'Your surprises averaged $180/mo over 6 months', balance: 0 };
+  return { id: nid('opt'), surpriseBuffer, phaseOne, useSavings: null, label, recommended, components: comps, monthlyTotal: monthly, finishDate: finish, meetsTargetDate: meets, projection, fit, why };
 }
 
 export function mockPlanDraft(userId: string, req: PlanDraftRequest): PlanDraftResponse {
@@ -98,6 +99,7 @@ export function mockAcceptPlan(userId: string, draftId: string, optionId: string
   const strategies = opt.components.map((c) => strategyFor(userId, goal.id, c));
   const t = goal.targetAmount ?? 1000;
   const view: GoalPlanView = {
+    buffer: { monthly: Math.max(10, Math.round(opt.monthlyTotal * 0.15 / 5) * 5), basis: 'Your surprises averaged $180/mo over 6 months', balance: 0 }, surprises: [], bend: null,
     goal, strategies, current: 0, target: t, pct: 0, status: 'not_started', phase: opt.phaseOne ? 'free_up' : 'saving', phaseOne: opt.phaseOne ? { shortfallNow: opt.phaseOne.shortfall - Math.round(opt.phaseOne.freesPerMonth / 2), shortfallAtStart: opt.phaseOne.shortfall, closed: false } : null,
     prediction: { likelyDate: opt.finishDate, earlyDate: opt.finishDate, lateDate: opt.finishDate, onTimeChance: goal.targetDate ? 'medium' : null, basis: [row('Plan per month', `${money0(opt.monthlyTotal)}/mo`), row('Saved so far', '$0')] },
     series: { planned: pts(10, (m) => Math.min(t, opt.monthlyTotal * m)), actual: [{ month: 0, value: 0 }], predicted: [], predictedLow: [], predictedHigh: [] },
@@ -115,6 +117,17 @@ function seedGoals(userId: string, strategies: StrategyView[]): GoalPlanView[] {
   const g2: Goal = { id: 'goal-done', userId, kind: 'big_purchase', label: 'Trip fund', targetAmount: 3000, targetDate: iso(addMonths(new Date(), -1)), sourceText: null, status: 'active', createdAt: addMonths(new Date(), -9).toISOString() };
   const checkWhy = (a: string, b: string, tone: WhyRow['tone']): WhyBreakdown => ({ now: [row('Saved', a), row('Planned', b, tone)], expected: [row('Finish', 'Jul 2027', tone)], because: 'Transfers were steady, shopping crept up.' });
   const active: GoalPlanView = {
+    buffer: { monthly: 45, basis: 'Your surprises averaged $180/mo over 6 months', balance: 90 },
+    surprises: [{ transactionId: null, date: iso(addMonths(new Date(), -2)), label: 'Vet visit', category: 'pets', amount: 140, coveredByBuffer: 140, uncovered: 0 }],
+    bend: {
+      surprise: { transactionId: null, date: iso(new Date()), label: 'Car repair', category: 'car_maintenance', amount: 640, coveredByBuffer: 90, uncovered: 550 },
+      impact: { shortfall: 550, daysLate: 21 },
+      options: [
+        { id: 'rp-buffer', kind: 'push_date', label: 'Push the goal 3 weeks', detail: 'New date Jul 12, same $375/mo', newTargetDate: iso(addMonths(new Date(), 6)), newMonthly: null, category: null, capAmount: null, months: null, recommended: true, why: { now: [row('Car repair', '$640'), row('Buffer covered', '$90')], expected: [row('New date', 'Jul 12', 'positive'), row('Monthly', '$375/mo')], because: 'Keeps your monthly amount steady.' } },
+        { id: 'rp-trim', kind: 'trim_category', label: 'Trim shopping for 3 months', detail: 'Cap at $180, frees about $60/mo', newTargetDate: null, newMonthly: null, category: 'shopping', capAmount: 180, months: 3, recommended: false, why: { now: [row('Shopping', '$267/mo')], expected: [row('Frees up', '+$87/mo', 'positive')], because: 'Small trims add up without moving the date.' } },
+        { id: 'rp-raise', kind: 'raise_monthly', label: 'Save $30 more a month', detail: 'Back on the original date', newTargetDate: null, newMonthly: 405, category: null, capAmount: null, months: null, recommended: false, why: { now: [row('Left over', '$242/mo')], expected: [row('Monthly', '$405/mo', 'caution')], because: 'Uses most of what is left over.' } },
+      ],
+    },
     goal: g1, strategies: strategies.slice(0, 2), current: 1180, target: 3000, pct: 1180 / 3000, status: 'behind', phase: 'saving', phaseOne: null,
     prediction: { likelyDate: iso(addMonths(new Date(), 6)), earlyDate: iso(addMonths(new Date(), 5)), lateDate: iso(addMonths(new Date(), 7)), onTimeChance: 'medium', basis: [row('Saved per month', '$310 (plan $375)', 'caution'), row('Shopping under cap', '2 of 3 months'), row('Money in', 'Steady')] },
     series: {
@@ -134,6 +147,7 @@ function seedGoals(userId: string, strategies: StrategyView[]): GoalPlanView[] {
     note: { text: 'Nice work. Payday transfers carried this one.', source: 'fallback' },
   };
   const done: GoalPlanView = {
+    buffer: null, surprises: [], bend: null,
     goal: g2, strategies: [], current: 3050, target: 3000, pct: 1, status: 'ahead', phase: 'saving', phaseOne: null,
     prediction: { likelyDate: iso(addMonths(new Date(), -1)), earlyDate: null, lateDate: null, onTimeChance: null, basis: [row('Saved per month', '$380')] },
     series: { planned: pts(8, (m) => Math.min(3000, 375 * m)), actual: pts(8, (m) => Math.min(3050, 390 * m)), predicted: [], predictedLow: [], predictedHigh: [] },
@@ -153,6 +167,16 @@ export function mockGoalPlan(userId: string, goalId: string, strategies: Strateg
   const list = goalViews.get(userId) ?? seedGoals(userId, strategies);
   const g = list.find((x) => x.goal.id === goalId);
   if (!g) throw new ApiError('Goal not found.', 404);
+  return structuredClone(g);
+}
+
+export function mockReplan(userId: string, goalId: string, optionId: string): GoalPlanView {
+  const g = (goalViews.get(userId) ?? []).find((x) => x.goal.id === goalId);
+  if (!g) throw new ApiError('Goal not found.', 404);
+  const opt = g.bend?.options.find((o) => o.id === optionId);
+  if (opt?.newTargetDate) g.goal.targetDate = opt.newTargetDate;
+  g.bend = null;
+  g.status = 'on_track';
   return structuredClone(g);
 }
 

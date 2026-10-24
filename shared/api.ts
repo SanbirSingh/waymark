@@ -41,7 +41,8 @@ export interface OnboardingAnswers {
   dependents: number;
   monthlyTakeHome: number;
   payPattern: PayPattern;
-  monthlyEssentials: number;
+  /** Not asked in onboarding; the server estimates it, then detected bills and logged spending take over. */
+  monthlyEssentials?: number | null;
   balances: { type: AccountType; balance: number; interestRate: number | null }[];
   goalKind: GoalKind | null;
   goalText: string;

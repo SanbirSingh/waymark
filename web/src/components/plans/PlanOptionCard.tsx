@@ -55,6 +55,12 @@ export function PlanOptionCard({ option: o, busy, onStart }: PlanOptionCardProps
         {o.recommended ? <span className="rounded-pill bg-brand px-3 py-1 text-xs font-semibold text-on-brand">Recommended</span> : null}
       </header>
       <p className="money"><span className="text-4xl font-bold tracking-tight">{money(monthly)}</span><span className="ml-1 text-base text-muted">{p ? 'a month after Step 1' : zero ? 'a month toward the goal' : 'a month'}</span></p>
+      {o.surpriseBuffer ? (
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-semibold"><Icon name="shield-half" size={16} className="text-muted" />Includes <span className="money">{money(o.surpriseBuffer.monthly)}</span>/mo surprise buffer</summary>
+          <p className="pb-1 text-sm text-muted">{o.surpriseBuffer.basis}</p>
+        </details>
+      ) : null}
       <Stepper o={o} />
       {zero ? (
         <p className="flex items-start gap-1.5 text-base font-medium text-caution"><Icon name="clock" size={18} className="mt-0.5" />{freed > 0 ? `Frees ${money(freed)} a month first. Nothing reaches the goal until spending is below income.` : 'Nothing reaches the goal until spending is below income.'}</p>

@@ -3,6 +3,8 @@ import type { EngineInput } from './types.ts';
 import { checkAffordability } from './afford.ts';
 import { computeFeatures } from './features.ts';
 import { acct, everyMonth, goal, makeInput, makeProfile, SIX_MONTHS } from './testFixtures.ts';
+import { estimateTrueCost, inferPurchaseContext } from './trueCost.ts';
+import type { TrueCost, TrueCostOverride } from '../../shared/trueCost.ts';
 
 function check(input: EngineInput, price: number, item = 'item'): ReturnType<typeof checkAffordability> {
   return checkAffordability(input, computeFeatures(input), { item, price });
@@ -166,4 +168,125 @@ describe('checkAffordability', () => {
     const r = check(makeInput({ accounts: [acct('savings', 7000), acct('chequing', 3000)] }), 1500);
     expect(r.why.now[0]?.label).toBe('Savings + spare chequing');
   });
+
+  // --- True cost (Oct 24, 2026) -------------------------------------------------------------
+  /** Mei-like: comfortable, money left over every month, a healthy cushion. */
+  const meiUser = makeInput({
+    profile: makeProfile({ monthlyTakeHome: 5200, monthlyEssentials: 2200 }),
+    accounts: [acct('savings', 15000), acct('chequing', 2500)],
+  });
+  const trueCostFor = (input: EngineInput, item: string, price: number, overrides: TrueCostOverride[] = []): TrueCost =>
+    estimateTrueCost(price, inferPurchaseContext(item), {
+      province: input.profile.province, features: computeFeatures(input), economy: null, today: '2026-10-24', item,
+    }, overrides);
+  const checkTrue = (input: EngineInput, item: string, price: number, overrides: TrueCostOverride[] = []): ReturnType<typeof checkAffordability> =>
+    checkAffordability(input, computeFeatures(input), { item, price }, trueCostFor(input, item, price, overrides));
+  const VOLLEYBALL = 'volleyball drop-in 30 min drive';
+
+  it('volleyball for Mei: comfortable on the ~$26 true cost, no paths, first reason names the true cost', () => {
+    const r = checkTrue(meiUser, VOLLEYBALL, 10);
+    expect(r.price).toBe(10);
+    expect(r.trueCost?.oneTimeTotal).toBe(25.6);
+    expect(r.verdict).toBe('comfortable');
+    expect(r.pathsToYes).toEqual([]);
+    expect(r.reasons[0]).toMatch(/^The \$10 volleyball drop-in really costs about \$26 with gas and wear\. \$26 fits in your usual/);
+    expect(r.why.now.slice(0, 2)).toEqual([
+      { label: 'Sticker price', value: '$10', tone: null }, { label: 'True cost', value: '$26', tone: 'caution' }]);
+  });
+
+  it('volleyball for Jordan (spending above income): flexible-spending stretch, never cushion days, one free-up path at most', () => {
+    const r = checkTrue(shortUser, VOLLEYBALL, 10);
+    expect(r.verdict).toBe('stretch');
+    const text = r.reasons.join(' ');
+    expect(text).not.toMatch(/days? of essentials|weeks? of essentials|months? of essentials/);
+    expect(r.reasons[0]).toMatch(/really costs about \$26/);
+    expect(r.reasons[0]).toMatch(/replace other flexible spending/);
+    expect(r.pathsToYes.length).toBeLessThanOrEqual(1);
+    expect(r.pathsToYes.every((p) => p.kind === 'free_up')).toBe(true);
+    expect(r.why.expected[0]).toMatchObject({ label: 'Paid from', value: 'Flexible spend' });
+  });
+
+  it('small purchases never get tiny save paths, wait paths or token cheaper options', () => {
+    const tight = makeInput({ profile: makeProfile({ monthlyTakeHome: 2040, monthlyEssentials: 2000 }), accounts: [acct('savings', 300)] });
+    for (const input of [shortUser, meiUser, iphoneUser, tight]) {
+      for (const [item, price] of [[VOLLEYBALL, 10], ['concert tickets', 30], ['Netflix', 16.99]] as const) {
+        const r = checkTrue(input, item, price);
+        for (const p of r.pathsToYes) {
+          expect(p.kind).not.toBe('wait');
+          if (p.kind === 'save_monthly') expect(p.monthlyAmount).toBeGreaterThanOrEqual(10);
+          if (p.kind === 'cheaper_option') expect(p.price).toBeGreaterThanOrEqual(Math.max(5, price * 0.5));
+        }
+        expect(r.reasons.join(' ')).not.toMatch(/of essentials/);
+      }
+    }
+  });
+
+  it('judges the verdict on the true cost: a $1,600 iPhone is $1,888 with ON tax + accessories', () => {
+    const r = checkTrue(iphoneUser, 'iPhone', 1600);
+    expect(r.verdict).toBe('would_hurt');
+    expect(r.cushionAfter).toBe(612);
+    expect(r.reasons[0]).toMatch(/^The \$1,600 iPhone really costs about \$1,888 with tax and accessories\./);
+    expect(r.reasons[0]).toContain('paying $1,888 would leave $612');
+    expect(r.why.now[1]).toMatchObject({ label: 'True cost', value: '$1,888' });
+    const save = r.pathsToYes.find((p) => p.kind === 'save_monthly');
+    expect(save?.kind === 'save_monthly' ? save.monthlyAmount * save.months : 0).toBeGreaterThanOrEqual(1888 - 2500 + 1000);
+  });
+
+  it('a true cost can flip the verdict compared with the sticker price', () => {
+    const input = makeInput({ accounts: [acct('savings', 6450)] });     // 3-month target $6,000
+    expect(check(input, 400).verdict).toBe('comfortable');
+    expect(checkTrue(input, 'iPhone', 400).verdict).toBe('stretch');   // $400 + 13% + $20 = $472 > $450 headroom
+  });
+
+  it('monthly costs lower the left-over and show "Adds $X/mo"', () => {
+    const r = checkTrue(meiUser, 'Netflix', 16.99);
+    expect(r.verdict).toBe('comfortable');
+    expect(r.trueCost?.monthlyAdded).toBe(19.2);
+    expect(r.reasons[0]).toMatch(/^The \$16\.99 Netflix really costs about \$19\.20 a month with tax, about \$230 a year\./);
+    expect(r.why.expected).toContainEqual({ label: 'Monthly cost', value: 'Adds $19/mo', tone: null });
+    expect(r.why.now[1]).toMatchObject({ label: 'True cost', value: '$230/yr' });
+    const car = checkTrue(meiUser, 'used car', 12000);
+    expect(car.trueCost?.monthlyAdded).toBe(300);
+    expect(car.reasons[0]).toContain('plus about $300 a month for insurance and upkeep');
+    expect(car.why.expected.some((w) => w.value === 'Adds $300/mo')).toBe(true);
+  });
+
+  it('a monthly cost that pushes spending above income with nothing flexible to swap would hurt', () => {
+    const atIncome = makeInput({ profile: makeProfile({ monthlyTakeHome: 2010, monthlyEssentials: 2000 }), accounts: [acct('savings', 3000)] });
+    const r = checkTrue(atIncome, 'gym membership $60 a month', 60);
+    expect(r.verdict).toBe('would_hurt');
+    expect(r.reasons[0]).toContain('Adding $60 a month would put spending');
+  });
+
+  it('extras that do not change the price materially are not called out', () => {
+    const r = checkTrue(meiUser, 'iPhone', 1600, [
+      { id: 'sales_tax', label: null, timing: null, included: false, amount: null },
+      { id: 'accessories', label: null, timing: null, included: true, amount: 15 },
+    ]);
+    expect(r.trueCost?.oneTimeTotal).toBe(1615);
+    expect(r.reasons[0]).not.toMatch(/really costs/);
+    expect(r.why.now[0]?.label).toBe('Savings + spare chequing');
+  });
+
+  it('overrides change the judged amount (toggle an extra off, add your own)', () => {
+    const base = checkTrue(meiUser, VOLLEYBALL, 10);
+    const edited = checkTrue(meiUser, VOLLEYBALL, 10, [
+      { id: 'wear', label: null, timing: null, included: false, amount: null },
+      { id: 'custom-1', label: 'Post-game drinks', timing: 'one_time', included: true, amount: 12 },
+    ]);
+    expect(edited.trueCost?.oneTimeTotal).toBe(round2(25.6 - 7.2 + 12));
+    expect(edited.trueCost?.extras.find((e) => e.id === 'custom-1')?.userEdited).toBe(true);
+    expect(base.trueCost?.oneTimeTotal).toBe(25.6);
+  });
+
+  it('without a true cost the result keeps trueCost null and the sticker behaviour', () => {
+    const r = check(iphoneUser, 1600);
+    expect(r.trueCost).toBeNull();
+    expect(r.cushionAfter).toBe(900);
+  });
 });
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+

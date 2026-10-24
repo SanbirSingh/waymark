@@ -2,7 +2,7 @@
 import type { DashboardResponse, SuggestionView, UnderstandingResponse, UserListItem } from '../../shared/api.ts';
 import type { Features, UserProfile } from '../../shared/types.ts';
 import { understandUser } from '../ai/index.ts';
-import { computeFeatures, homeLine, keyFacts, selectWidgets } from '../engine/index.ts';
+import { computeFeatures, hasObservedHistory, homeLine, keyFacts, selectWidgets } from '../engine/index.ts';
 import { listStrategies } from '../repo/suggestions.ts';
 import { activeGoal, listUsers, saveLayout } from '../repo/users.ts';
 import type { EngineInput } from '../engine/types.ts';
@@ -63,7 +63,7 @@ export function listSuggestions(userId: string): SuggestionView[] {
 export async function buildUnderstanding(userId: string): Promise<UnderstandingResponse> {
   const input = loadEngineInput(userId);
   const features = computeFeatures(input);
-  const facts = keyFacts(features, input.profile);
+  const facts = keyFacts(features, input.profile, !hasObservedHistory(input.transactions, input.today));
   const fallback = fallbackText(facts.slice(0, 2).map((f) => `${f.label}: ${f.value}`).join(' · '));
   const summary = await withinBudget(
     (signal) => understandUser(ai, { profile: input.profile, lifeStage: features.lifeStage, keyFacts: facts, signal }),

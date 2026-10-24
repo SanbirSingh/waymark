@@ -6,11 +6,12 @@ import type {
 import type { AccountMove } from '../../shared/accounts.ts';
 import type { AffordRequest, GoalKind, SuggestionAction } from '../../shared/types.ts';
 import { strategyForMove } from '../engine/moveSuggestions.ts';
+import { estimateEssentials } from '../engine/essentials.ts';
 import { listAccounts } from '../repo/users.ts';
 import { checkNewMove, createMoveTx } from './moves.ts';
-import { explainAffordability, parseGoal, type ParsedGoal } from '../ai/index.ts';
+import { classifyPurchase, explainAffordability, fallbackClassify, parseGoal, type ParsedGoal } from '../ai/index.ts';
 import {
-  checkAffordability, computeFeatures, strategyFromAction, strategyProgress,
+  checkAffordability, completeContext, computeFeatures, estimateTrueCost, strategyFromAction, strategyProgress,
 } from '../engine/index.ts';
 import {
   getSuggestion, listStrategies, logEvent, respondToSuggestion, setNoReason,
@@ -18,7 +19,7 @@ import {
 } from '../repo/suggestions.ts';
 import { createUserFromOnboarding, setActiveGoal } from '../repo/users.ts';
 import { HttpError } from '../errors.ts';
-import { ai, fallbackText, loadEngineInput, requireUser, today, withinBudget } from './context.ts';
+import { AI_BUDGET_MS, ai, fallbackText, loadEngineInput, requireUser, today, withinBudget } from './context.ts';
 
 const GOAL_LABELS: Record<GoalKind, string> = {
   emergency_fund: 'Build a safety cushion', save_for_home: 'Save for a home', pay_off_debt: 'Pay off debt',
@@ -30,7 +31,9 @@ const GOAL_LABELS: Record<GoalKind, string> = {
 // --- Onboarding & goals ------------------------------------------------------
 
 export async function onboard(answers: OnboardingAnswers): Promise<string> {
-  const userId = createUserFromOnboarding(answers);
+  const monthlyEssentials = answers.monthlyEssentials
+    ?? estimateEssentials(answers.monthlyTakeHome, answers.housing, answers.dependents);
+  const userId = createUserFromOnboarding({ ...answers, monthlyEssentials });
   const parsed = answers.goalText.trim()
     ? await withinBudget<ParsedGoal | null>(
       (signal) => parseGoal(ai, { text: answers.goalText, today: today(), monthlyTakeHome: answers.monthlyTakeHome, signal }), null)
@@ -116,12 +119,37 @@ export function undo(userId: string, suggestionId: string): UndoSuggestionRespon
 
 // --- Can I afford it? ------------------------------------------------------------
 
+/** Part of the AI budget the purchase classification may use; the explanation gets the rest (≥ 1.5 s). */
+export const CLASSIFY_BUDGET_MS = Math.min(AI_BUDGET_MS, Number(process.env.WAYMARK_CLASSIFY_BUDGET_MS ?? 6000));
+const MIN_EXPLAIN_MS = 1500;
+
+/**
+ * Can I afford it? Scout classifies the purchase (details only from the user's words; keyword fallback on
+ * timeout or with AI off), the engine adds the commonly forgotten extras and judges the verdict on that true
+ * cost. When the request carries `context` (details the user confirmed/edited) the AI call is skipped.
+ */
 export async function afford(userId: string, req: AffordRequest): Promise<AffordApiResponse> {
+  const started = Date.now();
   const input = loadEngineInput(userId);
-  const result = checkAffordability(input, computeFeatures(input), req);
+  const features = computeFeatures(input);
+  const guess = fallbackClassify(req.item);
+  const context = req.context
+    ? completeContext(req.context, guess)
+    : await withinBudget(
+      (signal) => classifyPurchase(ai, { item: req.item, price: req.price, today: input.today, signal }), guess, CLASSIFY_BUDGET_MS);
+  const trueCost = estimateTrueCost(req.price, context, {
+    province: input.profile.province, features, economy: input.economy, today: input.today, item: req.item,
+  }, req.overrides ?? []);
+  const result = checkAffordability(input, features, req, trueCost);
   const fallback = fallbackText(result.reasons[0] ?? '');
-  const explanation = await withinBudget((signal) => explainAffordability(ai, { nudgeStyle: input.profile.nudgeStyle, result, signal }), fallback);
-  logEvent(userId, 'afford_check', { price: req.price, verdict: result.verdict });
+  const explainMs = Math.max(MIN_EXPLAIN_MS, AI_BUDGET_MS - (Date.now() - started));
+  const explanation = await withinBudget(
+    (signal) => explainAffordability(ai, { nudgeStyle: input.profile.nudgeStyle, result, signal }), fallback, explainMs);
+  logEvent(userId, 'afford_check', {
+    price: req.price, verdict: result.verdict, kind: context.kind, trueCost: trueCost.oneTimeTotal,
+    monthlyAdded: trueCost.monthlyAdded, confirmedContext: Boolean(req.context), overrides: req.overrides?.length ?? 0,
+    ms: Date.now() - started,
+  });
   return { result, explanation };
 }
 

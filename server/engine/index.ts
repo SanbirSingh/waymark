@@ -52,3 +52,14 @@ export {
   pulseFit, rankPulseCards, fitForOne, pulseCard, pulseStrategyOf, resizePulse, checkConditions, debtTargetFor,
   peerRelation, viewerIncomeBand, REASON_MAX, type PulseSource, type PulseFitContext, type PulseFitOptions,
 } from './pulseFit.ts';
+export {
+  estimateTrueCost, inferPurchaseContext, completeContext, trueCostIsMaterial, purchaseName, SALES_TAX, ASSUMPTIONS as TRUE_COST_ASSUMPTIONS,
+  TRUE_COST_REVIEWED_AT, type TrueCostContext,
+} from './trueCost.ts';
+export {
+  irregularHistory, bufferSize, bufferBasis, detectSurprises, bendPlan, surpriseKey, surpriseNoun, loweredTarget, delayDays,
+  knownBillMatcher, IRREGULAR_CATEGORIES, type IrregularHistory, type BufferPlan, type BendContext,
+} from './surprises.ts';
+export {
+  planSurprises, bufferNow, surprisesSince, type HandledSurprise, type PlanSurprises,
+} from './planTracking.ts';

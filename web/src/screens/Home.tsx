@@ -11,7 +11,6 @@ import { AccountsSection } from '../components/AccountsSection';
 import { ScoutNoticed } from '../components/ScoutNoticed';
 import { AffordSheet } from '../components/AffordSheet';
 import { SuggestionCard } from '../components/SuggestionCard';
-import { Widget } from '../components/widgets';
 import { SafetyNetHero } from '../components/widgets/EmergencyFund';
 import { SectionTitle, Skeleton } from '../components/ui';
 import { Avatar, StatTile } from '../components/visual';
@@ -47,7 +46,6 @@ export function Home(): ReactNode {
   if (dash.error || !dash.data) return <div className="pt-4"><ErrorState error={dash.error ?? new Error('No data')} onRetry={dash.reload} /></div>;
   const d = dash.data;
   const f = d.features;
-  const widgets = [...d.widgets].sort((a, b) => b.priority - a.priority).filter((w) => w.kind !== 'emergency_fund').slice(0, 2);
   const one = d.suggestions.find((s) => s.status === 'pending');
   const rate = Math.round(f.savingsRate * 100);
 
@@ -77,13 +75,12 @@ export function Home(): ReactNode {
         ) : <EmptyState icon="check" title="You’re all caught up." />}
       </section>
 
-      <ScoutNoticed note={d.trendNote ?? null} trends={d.topTrends ?? []} />
+      {/* Skip the trend the suggestion card above already shows as its evidence. */}
+      <ScoutNoticed trends={(d.topTrends ?? []).filter((t) => t.id !== one?.evidence?.id)} />
 
       <AccountsSection userId={userId} />
 
       <SpendingSection userId={userId} />
-
-      {widgets.map((w) => <Widget key={w.kind} widget={w} />)}
 
       <button type="button" onClick={() => setAfford(true)} className="flex min-h-16 w-full items-center gap-3 rounded-3xl bg-card px-5 text-left shadow-soft">
         <span className="flex size-11 items-center justify-center rounded-pill bg-sunken"><Icon name="gauge" size={20} /></span>

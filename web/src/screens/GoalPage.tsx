@@ -5,7 +5,7 @@ import type { PlanCheckIn, PlanPrediction } from '@shared/plans';
 import { api } from '../api/client';
 import { toApiError, useApi } from '../hooks/useApi';
 import { useRequiredUserId } from '../hooks/useCurrentUser';
-import { money, monthYear } from '../lib/format';
+import { money, monthYear, shortDate } from '../lib/format';
 import { Card, Pill, Skeleton } from '../components/ui';
 import { Icon } from '../components/icons';
 import { TRACK, TrackPill } from '../components/status';
@@ -14,6 +14,8 @@ import { BlockCard } from '../components/blocks/BlockCard';
 import { WhyBreakdownView, WhyRowList } from '../components/WhyBreakdownView';
 import { ProgressRing } from '../components/visual';
 import { ReviewCard } from '../components/plans/ReviewCard';
+import { BendCard } from '../components/plans/BendCard';
+import { ProgressBar } from '../components/ui';
 import { ErrorState } from '../components/States';
 import { useToast } from '../components/Toast';
 import { BackHeader } from './StrategyDetail';
@@ -69,6 +71,12 @@ export function GoalPage(): ReactNode {
     } catch (e) { toast.show({ message: toApiError(e).message }); } finally { setBusy(false); }
   };
 
+  const replan = async (optionId: string): Promise<void> => {
+    setBusy(true);
+    try { plan.setData(await api.replanGoal(userId, goalId, { optionId })); toast.show({ message: 'Plan adjusted.' }); }
+    catch (e) { toast.show({ message: toApiError(e).message }); } finally { setBusy(false); }
+  };
+
   const start = p ? (p.strategies[0]?.strategy.startDate ?? p.goal.createdAt.slice(0, 10)) : '';
   const pct = p ? Math.round(Math.min(1, p.pct) * 100) : 0;
   const gapClosed = p?.phaseOne ? (p.phaseOne.closed || p.phaseOne.shortfallAtStart <= 0 ? 1 : Math.max(0, Math.min(1, 1 - p.phaseOne.shortfallNow / p.phaseOne.shortfallAtStart))) : 0;
@@ -85,6 +93,8 @@ export function GoalPage(): ReactNode {
             <h1 className="text-3xl font-bold leading-tight tracking-tight">{p.goal.label}</h1>
             <p className="money text-sm text-muted">{[p.target !== null ? money(p.target) : null, p.goal.targetDate ? `by ${monthYear(p.goal.targetDate)}` : null].filter(Boolean).join(' · ')}</p>
           </header>
+
+          {p.bend ? <BendCard bend={p.bend} busy={busy} onApply={(id) => void replan(id)} /> : null}
 
           {p.review ? <ReviewCard review={p.review} busy={busy} onAction={(r) => void close(r)} /> : null}
 
@@ -113,6 +123,15 @@ export function GoalPage(): ReactNode {
             </Card>
           )}
 
+          {p.buffer ? (
+            <Card as="div" className="space-y-2" aria-label="Surprise buffer">
+              <div className="flex items-baseline justify-between gap-3"><h2 className="text-base font-bold">Surprise buffer</h2><span className="money text-sm text-muted">{money(p.buffer.monthly)}/mo set aside</span></div>
+              <p className="money text-3xl font-bold tracking-tight">{money(p.buffer.balance)}</p>
+              <ProgressBar value={p.buffer.monthly > 0 ? p.buffer.balance / (p.buffer.monthly * 3) : 0} label={`Buffer: ${money(p.buffer.balance)}`} />
+              <p className="text-xs text-muted">{p.buffer.basis}</p>
+            </Card>
+          ) : null}
+
           <BlockCard title="Prediction" aside={p.prediction.onTimeChance ? <Pill tone={CHANCE[p.prediction.onTimeChance].tone} icon={CHANCE[p.prediction.onTimeChance].icon}>{CHANCE[p.prediction.onTimeChance].label}</Pill> : undefined}>
             <div>
               <p className="text-4xl font-bold tracking-tight">{p.prediction.likelyDate ? `Likely ${monthYear(p.prediction.likelyDate)}` : 'Not yet'}</p>
@@ -132,6 +151,20 @@ export function GoalPage(): ReactNode {
               ariaLabel={`${p.goal.label}: planned, actual and predicted progress`}
             />
           </BlockCard>
+
+          {(p.surprises ?? []).length > 0 ? (
+            <Card as="section" aria-labelledby="sp-title" className="space-y-1">
+              <h2 id="sp-title" className="text-base font-bold">Surprises so far</h2>
+              <ul className="divide-y divide-border">
+                {(p.surprises ?? []).map((s) => (
+                  <li key={`${s.date}-${s.label}`} className="flex items-center gap-3 py-2">
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{s.label}</span><span className="block text-xs text-muted">{shortDate(s.date)}{s.coveredByBuffer > 0 ? ` · covered by buffer ${money(s.coveredByBuffer)}` : ''}</span></span>
+                    <span className="money shrink-0 text-sm font-bold">{money(s.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
           {(p.checkIns ?? []).length > 0 ? (
             <Card as="section" aria-labelledby="ci-title" className="space-y-1">

@@ -15,11 +15,12 @@ function biggestWant(features: Features): [TxCategory, number] | null {
 }
 
 /** 5–7 short, deterministic facts for "here's what I understood about you". */
-export function keyFacts(features: Features, profile: UserProfile): KeyFact[] {
+export function keyFacts(features: Features, profile: UserProfile, essentialsEstimated = false): KeyFact[] {
   const facts: KeyFact[] = [
     { label: 'Life stage', value: LIFE_STAGE_LABEL[features.lifeStage] },
     { label: 'Monthly take-home', value: formatCad(features.monthlyIncome) },
-    { label: 'Essentials', value: `${formatCad(features.monthlyEssentials)}/month` },
+    // Until bills and spending are seen, essentials are an onboarding estimate — say so.
+    { label: essentialsEstimated ? 'Essentials (est.)' : 'Essentials', value: `${formatCad(features.monthlyEssentials)}/month` },
     { label: 'Safety cushion', value: `${formatMonths(features.cushionMonths)} (target ${formatMonths(features.emergencyTargetMonths)})` },
     { label: 'High-interest debt', value: features.highInterestDebt > 0 ? formatCad(features.highInterestDebt) : 'None' },
     { label: 'Left over each month', value: features.monthlyIncome > 0 ? formatShare(features.savingsRate) + ' of income' : 'Not known yet' },

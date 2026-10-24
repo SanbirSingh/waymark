@@ -43,7 +43,7 @@ function toAccount(row: AccountRow): Account {
 }
 
 function toGoal(row: GoalRow): Goal {
-  const { startAmount: _startAmount, planMonthly: _planMonthly, ...goal } = row; // plan-internal; read via repo/plans.ts
+  const { startAmount: _startAmount, planMonthly: _planMonthly, bufferMonthly: _bufferMonthly, ...goal } = row; // plan-internal; read via repo/plans.ts
   return goal;
 }
 
@@ -135,7 +135,7 @@ export function setActiveGoal(userId: string, goal: NewGoal): Goal {
   const row: GoalRow = {
     id: newId(), userId, ...goal,
     targetAmount: goal.targetAmount === null ? null : round2(goal.targetAmount),
-    status: 'active', startAmount: null, planMonthly: null, createdAt: nowIso(),
+    status: 'active', startAmount: null, planMonthly: null, bufferMonthly: null, createdAt: nowIso(),
   };
   db.transaction((tx) => {
     tx.update(schema.goals).set({ status: 'dropped' })
@@ -146,7 +146,7 @@ export function setActiveGoal(userId: string, goal: NewGoal): Goal {
 }
 
 /** Creates a user + accounts (+ balance snapshots) from onboarding answers, atomically. */
-export function createUserFromOnboarding(answers: OnboardingAnswers): string {
+export function createUserFromOnboarding(answers: OnboardingAnswers & { monthlyEssentials: number }): string {
   const userId = newId();
   const now = nowIso();
   db.transaction((tx) => {

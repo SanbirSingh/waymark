@@ -42,6 +42,16 @@
 //   from a debt, never into a mortgage, from ≠ to. It is recommended only when the user asked to use
 //   money they already have (constraints.preferTemplates includes 'move_idle_cash') or when it is the
 //   only option; otherwise the monthly options keep the recommendation.
+// - Surprise buffer (Oct 24, 2026, "plans that bend, not break"; sizing in surprises.ts): each monthly option of a
+//   savings goal reserves `surpriseBuffer` out of its monthly set-aside. monthlyTotal stays what leaves the user
+//   each month (components and transfers are unchanged); the GOAL portion is monthlyTotal − buffer, and the finish
+//   date and projection use that goal portion. Shown as ONE why row (no extra component): "Goal + surprise buffer
+//   · $270 + $180/mo" (two-phase: "Then goal + buffer"); when the value would not fit, "Per month" + "Surprise
+//   buffer" rows. The buffer is capped at 25% of the money available (left-over; for two-phase plans the Step 2
+//   money — the buffer only starts in Step 2) and 40% of monthlyTotal. Null when: no irregular-cost history,
+//   nothing available, a debt goal (extra payments go straight to the debt, so there is no pot to hold it), an
+//   emergency fund (the goal IS the buffer), or the one-time "Use savings" option. On accept the goal stores
+//   plan_monthly = goal portion and buffer_monthly (see services/plans.ts, planTracking.ts).
 import type { PlanComponent, PlanConstraints, PlanGoalDraft, PlanOption, PlanPhaseOne } from '../../shared/plans.ts';
 import type { FitCheck, Projection, SeriesPoint, TrendSignal } from '../../shared/insights.ts';
 import type { MoveProposal } from '../../shared/accounts.ts';
@@ -56,6 +66,7 @@ import { CATEGORY_LABEL, isWantCategory } from './labels.ts';
 import { avalancheTarget, fitCheck, LOW_CASE_SHARE, MAX_HORIZON_MONTHS, MIN_HORIZON_MONTHS, projectPlan } from './projection.ts';
 import { MAX_STEP_CHARS, strategySteps } from './steps.ts';
 import { trendForCategory } from './trends.ts';
+import { bufferSize, irregularHistory, type IrregularHistory } from './surprises.ts';
 
 /** Share of the monthly left-over each option puts toward the goal. */
 export const PLAN_SHARES = { Slower: 0.3, Steady: 0.3, Balanced: 0.5, Faster: 0.8 } as const;
@@ -353,7 +364,7 @@ function series(values: number[]): SeriesPoint[] {
  */
 export function planProjection(
   label: string, startAmount: number, target: number | null, monthly: number, oneTime: number, today: string, finishMonths: number | null,
-  delay = 0,
+  delay = 0, buffer = 0,
 ): Projection {
   const horizon = clamp(Math.max(MIN_HORIZON_MONTHS, finishMonths ?? (target !== null ? MAX_HORIZON_MONTHS : 0)), MIN_HORIZON_MONTHS, MAX_HORIZON_MONTHS);
   const path = (share: number): number[] => Array.from({ length: horizon + 1 }, (_, m) => {
@@ -371,7 +382,8 @@ export function planProjection(
     target: target !== null ? money(target) : null, milestones,
     assumptions: [
       startAmount > 0 ? `Starting from ${formatCad(startAmount)} already set aside` : 'Starting from $0 toward this goal',
-      delay > 0 ? `Step 1 first: caps close the monthly gap, then ${formatCad(monthly)}/month toward the goal` : `${formatCad(monthly)}/month toward the goal`,
+      (delay > 0 ? `Step 1 first: caps close the monthly gap, then ${formatCad(monthly)}/month toward the goal` : `${formatCad(monthly)}/month toward the goal`)
+        + (buffer > 0 ? ` (+ ${formatCad(buffer)} surprise buffer)` : ''),
       `Low case: you stick to 70% (${formatCad(monthly * LOW_CASE_SHARE)}/month)`,
     ],
   };
@@ -414,16 +426,23 @@ function finishRow(finish: Finish, meets: boolean | null, phaseOne: PlanPhaseOne
   return W.row('Finish', value, meets === false || finish.date === null ? 'caution' : 'positive');
 }
 
-function expectedRows(total: number, finish: Finish, meets: boolean | null, caps: CapCandidate[], phaseOne: PlanPhaseOne | null): WhyRow[] {
+/** "Goal + surprise buffer · $270 + $180/mo" (one row), or "Per month" + "Surprise buffer" when it doesn't fit. */
+function amountRows(total: number, buffer: number, label: string, tone: WhyRow['tone']): WhyRow[] {
+  if (buffer <= 0) return [W.row(label === 'Per month' ? label : 'Toward goal after', W.perMo(total), tone)];
+  const split = `${formatCad(total - buffer)} + ${formatCad(buffer)}/mo`;
+  if (split.length <= W.VALUE_MAX) return [W.row(label === 'Per month' ? 'Goal + surprise buffer' : 'Then goal + buffer', split, tone)];
+  return [W.row(label, W.perMo(total), tone), W.row('Surprise buffer', W.perMo(buffer))];
+}
+
+function expectedRows(total: number, finish: Finish, meets: boolean | null, caps: CapCandidate[], phaseOne: PlanPhaseOne | null, buffer = 0): WhyRow[] {
   if (phaseOne) {
-    // Two-phase: Shortfall (now) → Frees up → Toward goal after → Finish.
-    return [
-      W.row('Frees up', W.signedPerMo(phaseOne.freesPerMonth), 'positive'),
-      W.row('Toward goal after', W.perMo(total), total > 0 ? 'positive' : 'caution'),
-      finishRow(finish, meets, phaseOne),
-    ];
+    // Two-phase: Shortfall (now) → Frees up → Toward goal after (goal + buffer) → Finish.
+    const amounts = amountRows(total, buffer, 'Toward goal after', total > 0 ? 'positive' : 'caution');
+    return [W.row('Frees up', W.signedPerMo(phaseOne.freesPerMonth), 'positive'), ...amounts, finishRow(finish, meets, phaseOne)]
+      .filter((_, i, all) => all.length <= 3 || i !== 2);
   }
-  const rows = [W.row('Per month', W.perMo(total)), finishRow(finish, meets, null)];
+  const amounts = amountRows(total, buffer, 'Per month', null);
+  const rows = [...amounts, finishRow(finish, meets, null)];
   const cap = caps[0];
   if (cap) rows.push(W.row(`Cap ${W.categoryName(cap.category).toLowerCase()}`, W.perMo(cap.cap)));
   return rows;
@@ -514,6 +533,7 @@ function useSavingsOption(goal: PlanGoalDraft, ctx: PlanOptionsContext, f: Featu
   };
   const proposal: MoveProposal = { fromAccountId: from.id, toAccountId: to.id, amount, repeat: null, why };
   return {
+    surpriseBuffer: null,
     id: 'opt-use-savings',
     phaseOne: null,
     useSavings: proposal,
@@ -553,7 +573,16 @@ function fitFor(shape: Shape, total: number, f: Features, phaseOne: PlanPhaseOne
   return fitCheck(total, f);
 }
 
-function toOption(shape: Shape, goal: PlanGoalDraft, ctx: PlanOptionsContext, input: EngineInput, f: Features, mainT: StrategyTemplateId, unreachable: boolean): PlanOption {
+/** The option's surprise buffer (see the header): null for debt, emergency funds, or nothing available. */
+function optionBuffer(goal: PlanGoalDraft, history: IrregularHistory | null, f: Features, total: number, available: number): PlanOption['surpriseBuffer'] {
+  if (goal.kind === 'pay_off_debt' || goal.kind === 'emergency_fund' || total <= 0) return null;
+  return bufferSize(history, f, { monthly: total, available });
+}
+
+function toOption(
+  shape: Shape, goal: PlanGoalDraft, ctx: PlanOptionsContext, input: EngineInput, f: Features, mainT: StrategyTemplateId, unreachable: boolean,
+  history: IrregularHistory | null = null,
+): PlanOption {
   const steps: StepContext = { input, debt: ctx.debt };
   const components: PlanComponent[] = [];
   if (shape.idleMove > 0) components.push(component('move_idle_cash', shape.idleMove, steps));
@@ -565,17 +594,21 @@ function toOption(shape: Shape, goal: PlanGoalDraft, ctx: PlanOptionsContext, in
   const today = input.today;
   const phaseOne = phaseOneOf(shape, ctx.leftOver, trimmed, total);
   const delay = phaseOne ? STEP_TWO_DELAY_MONTHS : 0;
+  // Two-phase: the buffer only starts in Step 2, from the Step 2 money (never while closing the gap).
+  const surpriseBuffer = phaseOne && !phaseOne.closesGap ? null : optionBuffer(goal, history, f, total, phaseOne ? total : ctx.leftOver);
+  const bufferMonthly = surpriseBuffer?.monthly ?? 0;
+  const goalMonthly = Math.max(0, total - bufferMonthly);
 
   let projection: Projection;
   let finish: Finish;
   if (ctx.isDebt) {
-    projection = projectPlan({ template: 'debt_avalanche', monthlyAmount: total, targetAmount: null, startDate: today, delayMonths: delay }, {
+    projection = projectPlan({ template: 'debt_avalanche', monthlyAmount: goalMonthly, targetAmount: null, startDate: today, delayMonths: delay }, {
       features: f, accounts: input.accounts, transactions: input.transactions,
     });
     finish = debtFinish(projection, today);
   } else {
-    finish = savingsFinish(ctx.remaining, total, shape.idleMove, today, delay);
-    projection = planProjection(goal.label, ctx.startAmount, ctx.target, total, shape.idleMove, today, finish.months, delay);
+    finish = savingsFinish(ctx.remaining, goalMonthly, shape.idleMove, today, delay);
+    projection = planProjection(goal.label, ctx.startAmount, ctx.target, goalMonthly, shape.idleMove, today, finish.months, delay, bufferMonthly);
   }
   if (phaseOne && !phaseOne.closesGap) {
     finish = { months: null, date: null };
@@ -583,6 +616,7 @@ function toOption(shape: Shape, goal: PlanGoalDraft, ctx: PlanOptionsContext, in
   }
   const meets = ctx.targetDate ? finish.date !== null && finish.date <= ctx.targetDate : null;
   return {
+    surpriseBuffer,
     id: `opt-${shape.label.toLowerCase()}`,
     phaseOne,
     useSavings: null,
@@ -594,7 +628,7 @@ function toOption(shape: Shape, goal: PlanGoalDraft, ctx: PlanOptionsContext, in
     meetsTargetDate: meets,
     projection,
     fit: fitFor(shape, total, f, phaseOne),
-    why: W.why(nowRows(ctx, f, phaseOne), expectedRows(total, finish, meets, shape.caps, phaseOne), becauseLine(shape, ctx, f, meets, unreachable, phaseOne)),
+    why: W.why(nowRows(ctx, f, phaseOne), expectedRows(total, finish, meets, shape.caps, phaseOne, bufferMonthly), becauseLine(shape, ctx, f, meets, unreachable, phaseOne)),
   };
 }
 
@@ -712,12 +746,13 @@ export function buildPlanOptions(
   };
   let list = shapes(ctx, candidates, extras).map((s) => applyMax(s, constraints.maxMonthly, ctx.leftOver));
   list = normalize(list, ctx.leftOver);
-  let options = list.map((s) => toOption(s, goal, ctx, scoped, features, mainT, false));
+  const history = irregularHistory(scoped);
+  let options = list.map((s) => toOption(s, goal, ctx, scoped, features, mainT, false, history));
 
   // Date out of reach even at the heaviest option → Faster (closest), Balanced, and a Slower one.
   const unreachable = ctx.targetDate !== null && options.length > 0 && options.every((o) => o.meetsTargetDate === false);
   if (unreachable) {
-    options = list.map((s) => toOption(s.label === 'Steady' ? { ...s, label: 'Slower' } : s, goal, ctx, scoped, features, mainT, true));
+    options = list.map((s) => toOption(s.label === 'Steady' ? { ...s, label: 'Slower' } : s, goal, ctx, scoped, features, mainT, true, history));
   }
   const rec = undominated(options, pickRecommended(options, pace));
   const monthly = options.map((o, i) => ({ ...o, recommended: i === rec }));

@@ -40,7 +40,47 @@ export interface PlanPhaseOne {
   step2Monthly: number;               // toward the goal per month once Step 1 holds (≥ 0)
 }
 
+/** Money set aside each month for surprises, sized from the user's own irregular costs. */
+export interface SurpriseBuffer {
+  monthly: number;
+  basis: string;                      // ≤ 60 chars: "Your surprises averaged $180/mo over 6 months"
+  balance: number;                    // estimated buffer available now (0 at plan start)
+}
+
+/** An unplanned cost that landed after the plan started. */
+export interface SurpriseEvent {
+  transactionId: string | null;
+  date: string;
+  label: string;                      // "Car repair"
+  category: TxCategory;
+  amount: number;
+  coveredByBuffer: number;
+  uncovered: number;
+}
+
+/** One way to bend the plan instead of breaking it. */
+export interface ReplanOption {
+  id: string;
+  kind: 'use_buffer' | 'push_date' | 'trim_category' | 'lower_target' | 'raise_monthly';
+  label: string;                      // ≤ 40 chars: "Push goal 3 weeks"
+  detail: string;                     // ≤ 60 chars: "New date Jul 12, same $250/mo"
+  newTargetDate: string | null;
+  newMonthly: number | null;
+  category: TxCategory | null;        // trim_category only
+  capAmount: number | null;           // trim_category only
+  months: number | null;              // how long the trim lasts
+  recommended: boolean;
+  why: WhyBreakdown;
+}
+
+export interface PlanBend {
+  surprise: SurpriseEvent;
+  impact: { shortfall: number; daysLate: number | null };   // what the surprise does if nothing changes
+  options: ReplanOption[];            // 2–4, one recommended
+}
+
 export interface PlanOption {
+  surpriseBuffer: SurpriseBuffer | null;   // null when the user has no irregular-cost history or no left-over
   id: string;                         // stable within a draft
   phaseOne: PlanPhaseOne | null;      // null = no shortfall; the plan saves from day one
   label: 'Steady' | 'Balanced' | 'Faster' | 'Slower' | 'Custom' | 'Use savings';
@@ -126,6 +166,9 @@ export interface PlanReview {
 
 // GET /api/users/:id/goals/:goalId/plan
 export interface GoalPlanView {
+  buffer: SurpriseBuffer | null;
+  surprises: SurpriseEvent[];         // since the plan started, newest first (≤ 5)
+  bend: PlanBend | null;              // set when an unhandled surprise puts the plan behind
   goal: Goal;
   phase: 'free_up' | 'saving';        // two-phase plans start in 'free_up' until the monthly gap is closed
   phaseOne: { shortfallNow: number; shortfallAtStart: number; closed: boolean } | null;
@@ -161,4 +204,9 @@ export type GoalListResponse = GoalSummary[];
 export interface CloseGoalRequest {
   action: 'close' | 'extend' | 'restart';
   months?: number;                    // extend only, 1–12
+}
+
+// POST /api/users/:id/goals/:goalId/replan  → GoalPlanView (the surprise is marked handled)
+export interface ReplanRequest {
+  optionId: string;
 }

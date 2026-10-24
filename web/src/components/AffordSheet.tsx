@@ -14,6 +14,8 @@ import { CushionMeter } from './CushionMeter';
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { ErrorState } from './States';
+import { TrueCostPanel } from './TrueCostPanel';
+import type { PurchaseContext, TrueCostOverride } from '@shared/trueCost';
 
 function pathLabel(p: PathToYes): { icon: IconName; text: string } {
   switch (p.kind) {
@@ -31,6 +33,9 @@ export function AffordSheet({ userId, onClose }: { userId: string; onClose: () =
   const [error, setError] = useState<ApiError | null>(null);
   const [res, setRes] = useState<AffordApiResponse | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
+  const [overrides, setOverrides] = useState<Record<string, TrueCostOverride>>({});
+  const [ctx, setCtx] = useState<Partial<PurchaseContext> | null>(null);
+  const [rechecking, setRechecking] = useState<boolean>(false);
 
   const priceNum = parseMoney(price);
   const [formError, setFormError] = useState<string | null>(null);
@@ -40,10 +45,19 @@ export function AffordSheet({ userId, onClose }: { userId: string; onClose: () =
     if (item.trim().length === 0) { setFormError('Add what you’re buying.'); document.getElementById('afford-item')?.focus(); return; }
     if (priceNum === null || priceNum <= 0) { setFormError('Enter a price.'); document.getElementById('afford-price')?.focus(); return; }
     setFormError(null);
+    setOverrides({}); setCtx(null);
     setBusy(true); setError(null); setPicked(null);
-    try { setRes(await api.afford(userId, { item: item.trim(), price: priceNum })); } catch (err) { setError(toApiError(err)); } finally { setBusy(false); }
+    try { setRes(await api.afford(userId, { item: item.trim(), price: priceNum, context: null, overrides: null })); } catch (err) { setError(toApiError(err)); } finally { setBusy(false); }
   };
 
+  const recheck = async (nextOverrides: Record<string, TrueCostOverride>, nextCtx: Partial<PurchaseContext> | null): Promise<void> => {
+    if (priceNum === null) return;
+    setRechecking(true);
+    try { setRes(await api.afford(userId, { item: item.trim(), price: priceNum, context: nextCtx, overrides: Object.values(nextOverrides) })); }
+    catch (err) { setError(toApiError(err)); } finally { setRechecking(false); }
+  };
+  const onOverride = (o: TrueCostOverride): void => { const next = { ...overrides, [o.id]: o }; setOverrides(next); void recheck(next, ctx); };
+  const onContext = (c: Partial<PurchaseContext>): void => { const next = { ...(ctx ?? {}), ...c }; setCtx(next); void recheck(overrides, next); };
   const r = res?.result;
   const after = r ? Math.max(0, r.cushionAfter) : 0;
   const usesAll = r ? r.cushionAfter <= 0 : false;
@@ -69,6 +83,8 @@ export function AffordSheet({ userId, onClose }: { userId: string; onClose: () =
           <p className="text-2xl font-semibold leading-snug tracking-tight">
             {usesAll ? 'This would use all of your cushion.' : (r.reasons[0] ?? 'Here’s how it looks.')}
           </p>
+
+          {r.trueCost ? <TrueCostPanel tc={r.trueCost} busy={rechecking} onOverride={onOverride} onContext={onContext} /> : null}
 
           <div className="space-y-2">
             <p className="money flex justify-between text-base"><span>Now <strong className="font-semibold">{money(r.cushionBefore)}</strong></span><span>After <strong className="font-semibold">{money(after)}</strong></span></p>

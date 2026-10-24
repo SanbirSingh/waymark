@@ -87,7 +87,12 @@ function DemoPanel(): ReactNode {
       <div className="space-y-1">
         <p className="text-xs font-semibold text-muted">Person</p>
         {users.loading ? <p className="text-sm text-muted">Loading…</p> : null}
-        {users.error ? <p className="text-sm text-caution">Couldn’t load people</p> : null}
+        {users.error ? (
+          <p className="flex items-center gap-2 text-sm text-caution">
+            Couldn’t load people
+            <button type="button" onClick={users.reload} className="min-h-9 font-semibold text-ink underline underline-offset-4">Retry</button>
+          </p>
+        ) : null}
         <ul className="space-y-1">
           {users.data?.map((u) => (
             <li key={u.id}>

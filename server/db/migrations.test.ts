@@ -315,6 +315,43 @@ describe('migrations', () => {
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
   });
 
+  it('0012 plan bends + buffer: existing goals survive (no buffer), bends are unique per surprise, links null / cascade', () => {
+    const sqlite = openDb();
+    runMigrations(sqlite, partialMigrations(12));
+    sqlite.exec(`
+      INSERT INTO users (id, display_name, age, province, housing, monthly_take_home, pay_pattern,
+        monthly_essentials, risk_comfort, nudge_style, created_at)
+      VALUES ('u1', 'Test', 30, 'ON', 'rent', 4000, 'monthly', 2000, 'balanced', 'gentle', '2026-01-01');
+      INSERT INTO goals (id, user_id, kind, label, target_amount, target_date, source_text, status, start_amount, plan_monthly, created_at)
+      VALUES ('g1', 'u1', 'save_for_home', 'Home', 40000, '2030-01-01', NULL, 'active', 0, 300, '2026-01-01');
+      INSERT INTO strategies (id, user_id, source, template, title, category, monthly_amount, target_amount, start_date, end_date, status, goal_id, created_at)
+      VALUES ('s1', 'u1', 'intent', 'fhsa_contribution', 'FHSA', NULL, 300, NULL, '2026-01-01', '2030-01-01', 'active', 'g1', '2026-01-01');
+      INSERT INTO transactions (id, user_id, date, amount, direction, merchant, category, source, note, created_at)
+      VALUES ('t1', 'u1', '2026-02-10', 640, 'out', 'Kal Tire', 'car_maintenance', 'manual', NULL, '2026-02-10');
+    `);
+    runMigrations(sqlite, MIGRATIONS);
+    for (const [table, n] of [['goals', 1], ['strategies', 1], ['transactions', 1]] as const) expect(countRows(sqlite, table), table).toBe(n);
+    expect(sqlite.prepare("SELECT plan_monthly AS p, buffer_monthly AS b FROM goals WHERE id = 'g1'").get()).toEqual({ p: 300, b: null });
+    expect(sqlite.prepare("SELECT goal_id AS g FROM strategies WHERE id = 's1'").get()).toEqual({ g: 'g1' });
+
+    const surprise = JSON.stringify({ transactionId: 't1', date: '2026-02-10', label: 'Kal Tire', category: 'car_maintenance', amount: 640, coveredByBuffer: 0, uncovered: 640 });
+    const insertBend = (id: string, key: string, covered: number, txId: string | null = 't1'): void => {
+      sqlite.prepare(`INSERT INTO plan_bends (id, goal_id, transaction_id, surprise_key, surprise, option, covered, created_at)
+        VALUES (?, 'g1', ?, ?, ?, '{"kind":"push_date"}', ?, '2026-02-11')`).run(id, txId, key, surprise, covered);
+    };
+    insertBend('b1', 'tx:t1', 0);
+    expect(() => insertBend('b2', 'tx:t1', 0)).toThrow(/UNIQUE/);
+    expect(() => insertBend('b3', 'cat:health:2026-02', -1, null)).toThrow(/CHECK/);
+    insertBend('b4', 'cat:health:2026-02', 120, null);
+    // Deleting the transaction keeps the bend (link nulled); deleting the goal removes its bends but keeps strategies.
+    sqlite.exec(`DELETE FROM transactions WHERE id = 't1'`);
+    expect(sqlite.prepare("SELECT transaction_id AS t, surprise_key AS k FROM plan_bends WHERE id = 'b1'").get()).toEqual({ t: null, k: 'tx:t1' });
+    sqlite.exec(`DELETE FROM goals WHERE id = 'g1'`);
+    expect(countRows(sqlite, 'plan_bends')).toBe(0);
+    expect(sqlite.prepare("SELECT goal_id AS g FROM strategies WHERE id = 's1'").get()).toEqual({ g: null });
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+  });
+
   it('CHECK constraints reject invalid money and enums', () => {
     const sqlite = openDb();
     runMigrations(sqlite, MIGRATIONS);

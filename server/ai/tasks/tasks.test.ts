@@ -201,7 +201,7 @@ describe('parseGoal', () => {
 });
 
 const afford: AffordResult = {
-  item: 'iPhone', price: 1600, verdict: 'would_hurt', cushionBefore: 2500, cushionAfter: 900,
+  trueCost: null, item: 'iPhone', price: 1600, verdict: 'would_hurt', cushionBefore: 2500, cushionAfter: 900,
   cushionTargetLow: 6000, cushionTargetHigh: 12000, monthsOfEssentialsAfter: 0.45, goalDelayMonths: null,
   reasons: ['Below a safe cushion.'], pathsToYes: [{ kind: 'save_monthly', monthlyAmount: 270, months: 6 }, { kind: 'cheaper_option', price: 900 }], why: { now: [], expected: [], because: '' }, ruleIds: ['r1'],
 };

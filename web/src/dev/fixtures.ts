@@ -73,6 +73,7 @@ export const afford: AffordBlock = {
   result: {
     item: 'Standing desk', price: 900, verdict: 'would_hurt',
     cushionBefore: 1480, cushionAfter: 580, cushionTargetLow: 7500, cushionTargetHigh: 15000,
+    trueCost: null,
     why: {
       now: [{ label: 'Cushion now', value: '$1,480', tone: null }, { label: 'Desk', value: '$900', tone: null }],
       expected: [{ label: 'Cushion after', value: '$580', tone: 'negative' }, { label: 'Months of essentials', value: '0.4', tone: 'caution' }],
@@ -89,6 +90,7 @@ export const affordComfortable: AffordBlock = {
   result: {
     item: 'Headphones', price: 180, verdict: 'comfortable',
     cushionBefore: 9800, cushionAfter: 9620, cushionTargetLow: 7500, cushionTargetHigh: 15000,
+    trueCost: null,
     why: {
       now: [{ label: 'Cushion now', value: '$9,800', tone: null }, { label: 'Headphones', value: '$180', tone: null }],
       expected: [{ label: 'Cushion after', value: '$9,620', tone: 'positive' }, { label: 'Months of essentials', value: '3.8', tone: 'positive' }],
