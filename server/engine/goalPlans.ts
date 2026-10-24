@@ -55,7 +55,9 @@
 // - Horizon (Oct 24, 2026 fix): finish dates, meetsTargetDate and the chart look as far as the goal's
 //   date needs — `goalHorizonMonths` in projection.ts: max(36, months to the target date + 3), capped at
 //   60. Before, everything stopped at 36 months, so a 4-year goal had no finish and read as "behind". A
-//   finish beyond the horizon is null ("Not in N years"); beyond 60 months it is never invented.
+//   finish beyond the horizon is null (Finish "After Oct 2030", or "Not in N years" with no date); beyond
+//   60 months it is never invented. Known limit: a date more than ~57 months out is judged against the
+//   60-month cap, so a plan finishing between month 60 and that date reads as not meeting it.
 import type { PlanComponent, PlanConstraints, PlanGoalDraft, PlanOption, PlanPhaseOne } from '../../shared/plans.ts';
 import type { FitCheck, Projection, SeriesPoint, TrendSignal } from '../../shared/insights.ts';
 import type { MoveProposal } from '../../shared/accounts.ts';
@@ -63,7 +65,7 @@ import type { StrategyStep } from '../../shared/insights.ts';
 import type { Account, Features, GoalKind, StrategyTemplateId, Transaction, TxCategory, WhyRow } from '../../shared/types.ts';
 import type { EngineInput } from './types.ts';
 import * as W from './why.ts';
-import { addMonths, fullMonthsBefore, monthKey } from './dates.ts';
+import { addMonths, fullMonthsBefore, monthKey, monthsBetween } from './dates.ts';
 import { emergencyTargetAmount, monthlySurplus } from './features.ts';
 import { clamp, formatCad, round, roundDownTo, roundUpTo } from './format.ts';
 import { CATEGORY_LABEL, isWantCategory } from './labels.ts';
@@ -431,8 +433,17 @@ function nowRows(ctx: PlanOptionsContext, f: Features, phaseOne: PlanPhaseOne | 
   return rows;
 }
 
-function finishRow(finish: Finish, meets: boolean | null, phaseOne: PlanPhaseOne | null, horizon: number): WhyRow {
-  const value = finish.date ? W.monthYear(finish.date) : phaseOne && !phaseOne.closesGap ? 'Not yet' : `Not in ${horizonYears(horizon)} years`;
+/**
+ * The Finish value when nothing is reached within the goal horizon: "After Oct 2030" when the date is
+ * inside the horizon (it always is, unless the date is past the 60-month cap), else "Not in N years".
+ */
+function beyondLabel(ctx: PlanOptionsContext, today: string): string {
+  if (ctx.targetDate && monthsBetween(today, ctx.targetDate) < ctx.horizonMonths) return `After ${W.monthYear(ctx.targetDate)}`;
+  return `Not in ${horizonYears(ctx.horizonMonths)} years`;
+}
+
+function finishRow(finish: Finish, meets: boolean | null, phaseOne: PlanPhaseOne | null, beyond: string): WhyRow {
+  const value = finish.date ? W.monthYear(finish.date) : phaseOne && !phaseOne.closesGap ? 'Not yet' : beyond;
   return W.row('Finish', value, meets === false || finish.date === null ? 'caution' : 'positive');
 }
 
@@ -445,16 +456,16 @@ function amountRows(total: number, buffer: number, label: string, tone: WhyRow['
 }
 
 function expectedRows(
-  total: number, finish: Finish, meets: boolean | null, caps: CapCandidate[], phaseOne: PlanPhaseOne | null, horizon: number, buffer = 0,
+  total: number, finish: Finish, meets: boolean | null, caps: CapCandidate[], phaseOne: PlanPhaseOne | null, beyond: string, buffer = 0,
 ): WhyRow[] {
   if (phaseOne) {
     // Two-phase: Shortfall (now) → Frees up → Toward goal after (goal + buffer) → Finish.
     const amounts = amountRows(total, buffer, 'Toward goal after', total > 0 ? 'positive' : 'caution');
-    return [W.row('Frees up', W.signedPerMo(phaseOne.freesPerMonth), 'positive'), ...amounts, finishRow(finish, meets, phaseOne, horizon)]
+    return [W.row('Frees up', W.signedPerMo(phaseOne.freesPerMonth), 'positive'), ...amounts, finishRow(finish, meets, phaseOne, beyond)]
       .filter((_, i, all) => all.length <= 3 || i !== 2);
   }
   const amounts = amountRows(total, buffer, 'Per month', null);
-  const rows = [...amounts, finishRow(finish, meets, null, horizon)];
+  const rows = [...amounts, finishRow(finish, meets, null, beyond)];
   const cap = caps[0];
   if (cap) rows.push(W.row(`Cap ${W.categoryName(cap.category).toLowerCase()}`, W.perMo(cap.cap)));
   return rows;
@@ -644,7 +655,7 @@ function toOption(
     projection,
     fit: fitFor(shape, total, f, phaseOne),
     why: W.why(
-      nowRows(ctx, f, phaseOne), expectedRows(total, finish, meets, shape.caps, phaseOne, ctx.horizonMonths, bufferMonthly),
+      nowRows(ctx, f, phaseOne), expectedRows(total, finish, meets, shape.caps, phaseOne, beyondLabel(ctx, today), bufferMonthly),
       becauseLine(shape, ctx, f, meets, unreachable, phaseOne),
     ),
   };

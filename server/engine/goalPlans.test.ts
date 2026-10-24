@@ -412,3 +412,60 @@ describe('QA m3: "Use savings" copy describes the one-time move', () => {
     expect(use?.projection.assumptions[0]).toMatch(/^One move of \$3,000/);
   });
 });
+
+describe('goal horizon follows the target date (Oct 24, 2026: 4-year goals were cut off at 36 months)', () => {
+  /** $4,000 in, $1,900 out → $2,100 left over: Steady $630, Balanced $1,050, Faster $1,680 a month. */
+  const steadyInput = (): EngineInput => makeInput({
+    accounts: [acct('chequing', 1000), acct('fhsa', 0)],
+    transactions: everyMonth(SIX_MONTHS, [
+      { category: 'salary', amount: 2000, day: 1 }, { category: 'salary', amount: 2000, day: 15 },
+      { category: 'rent', amount: 1500 }, { category: 'groceries', amount: 400 },
+    ]),
+  });
+  const home = (targetAmount: number, months: number): PlanGoalDraft => ({
+    kind: 'save_for_home', label: 'Down payment', targetAmount, targetDate: addMonths(TODAY, months),
+  });
+
+  it('a 48-month goal reachable at Balanced meets its date with a finish ≤ the date (was "Not in 3 years")', () => {
+    const goal = home(40000, 48);
+    const options = build(steadyInput(), goal);
+    const balanced = options.find((o) => o.label === 'Balanced');
+    expect(balanced?.monthlyTotal).toBe(1050);
+    // $40,000 / $1,050 = 39 months: past the old 36-month cap, inside the 4-year date.
+    expect(balanced?.finishDate).toBe(addMonths(TODAY, 39));
+    expect(balanced?.meetsTargetDate).toBe(true);
+    expect((balanced?.finishDate ?? '9999') <= (goal.targetDate ?? '')).toBe(true);
+    expect(balanced?.projection.horizonMonths).toBe(39);
+    expect(balanced?.projection.milestones.at(-1)?.month).toBe(39);
+    expect(balanced?.recommended).toBe(true);
+    expect(balanced?.why.expected.find((r) => r.label === 'Finish')?.value).toBe('Jan 2030');
+    // Steady ($630 → 64 months) is past the 51-month horizon: no finish, worded against the date.
+    const steady = options.find((o) => o.label === 'Steady');
+    expect(steady?.finishDate).toBeNull();
+    expect(steady?.meetsTargetDate).toBe(false);
+    expect(steady?.why.expected.find((r) => r.label === 'Finish')?.value).toBe('After Oct 2030');
+    expectWellFormed(options);
+  });
+
+  it('a goal truly out of reach within 60 months says so honestly (no finish, never meets the date)', () => {
+    const options = build(steadyInput(), home(150000, 60));
+    expectWellFormed(options);
+    // Faster $1,680 → 90 months: beyond the 60-month cap.
+    for (const o of options) {
+      expect(o.finishDate).toBeNull();
+      expect(o.meetsTargetDate).toBe(false);
+      expect(o.projection.horizonMonths).toBe(60);
+      expect(o.projection.milestones).toHaveLength(0);
+      expect(o.why.expected.find((r) => r.label === 'Finish')?.value).toBe('After Oct 2031');
+    }
+    expect(options.map((o) => o.label)).toEqual(['Slower', 'Balanced', 'Faster']);
+  });
+
+  it('without a date the horizon stays 36 months', () => {
+    const options = build(steadyInput(), { ...home(40000, 0), targetDate: null });
+    const steady = options.find((o) => o.label === 'Steady');
+    expect(steady?.finishDate).toBeNull();
+    expect(steady?.projection.horizonMonths).toBe(36);
+    expect(steady?.why.expected.find((r) => r.label === 'Finish')?.value).toBe('Not in 3 years');
+  });
+});

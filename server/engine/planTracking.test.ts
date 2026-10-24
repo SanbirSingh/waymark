@@ -6,6 +6,7 @@ import { computeFeatures } from './features.ts';
 import {
   fullPlanMonths, goalProgress, monthLeftOver, monthlyCheckIn, planPhase, planReview, planSeries, predictPlan, shortfallAtStart, type PlanBasis,
 } from './planTracking.ts';
+import { addMonths } from './dates.ts';
 import { BECAUSE_MAX, LABEL_MAX, VALUE_MAX } from './why.ts';
 import { acct, everyMonth, makeInput, PRIOR_3, SIX_MONTHS, TODAY, tx } from './testFixtures.ts';
 import type { EngineInput } from './types.ts';
@@ -360,5 +361,35 @@ describe('QA M3: goal status follows the prediction pace', () => {
     const input = inputWith([]);
     const basis: PlanBasis = { startAmount: 0, plannedMonthly: 100 };
     expect(goalProgress(goal, [strategy({ startDate: '2026-10-01', monthlyAmount: 100 })], input, computeFeatures(input), basis).status).toBe('not_started');
+  });
+});
+
+describe('goal horizon follows the target date (Oct 24, 2026: a 4-year goal read "behind" right after accept)', () => {
+  const created = { createdAt: `${TODAY}T12:00:00.000Z` };
+  const fourYears = addMonths(TODAY, 48);
+
+  it('a 48-month plan that meets its date is not started (never behind) right after accept, with a dated prediction', () => {
+    const goal = planGoal({ kind: 'save_for_home', targetAmount: 40000, targetDate: fourYears, ...created });
+    const plan = [strategy({ template: 'fhsa_contribution', monthlyAmount: 1050, targetAmount: 40000, startDate: TODAY, endDate: addMonths(TODAY, 39) })];
+    const input = inputWith([]);
+    const f = computeFeatures(input);
+    const basis: PlanBasis = { startAmount: 0, plannedMonthly: 1050 };
+    expect(goalProgress(goal, plan, input, f, basis).status).toBe('not_started');
+    const prediction = predictPlan(goal, plan, input, f, [], TODAY, basis);
+    expect(prediction.likelyDate).not.toBeNull();
+    expect((prediction.likelyDate ?? '9999') <= fourYears).toBe(true);
+    const series = planSeries(goal, plan, input, f, TODAY, basis);
+    expect(series.planned.length - 1).toBe(48);
+    expect(series.planned.at(-1)?.value).toBe(40000);
+  });
+
+  it('a plan too slow even for 60 months still has no prediction and reads behind', () => {
+    const goal = planGoal({ kind: 'save_for_home', targetAmount: 150000, targetDate: addMonths(TODAY, 60), ...created });
+    const plan = [strategy({ template: 'fhsa_contribution', monthlyAmount: 1680, startDate: TODAY })];
+    const input = inputWith([]);
+    const f = computeFeatures(input);
+    const basis: PlanBasis = { startAmount: 0, plannedMonthly: 1680 };
+    expect(predictPlan(goal, plan, input, f, [], TODAY, basis).likelyDate).toBeNull();
+    expect(goalProgress(goal, plan, input, f, basis).status).toBe('behind');
   });
 });

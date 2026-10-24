@@ -72,11 +72,27 @@ function recommendedOf(options: PlanOption[]): PlanOption | null {
   return options.find((o) => o.recommended) ?? options[0] ?? null;
 }
 
+interface Beyond {
+  clause: string;   // after "but": "it won't get there by Oct 2030" / "it takes over 3 years"
+  fact: string;     // the reply fact `finish`: "after Oct 2030" / "over 3 years"
+}
+
 /**
- * `beyond` = how a finish past the goal horizon is worded ("over 4 years"): the horizon follows the goal's
- * date (goalHorizonMonths: max(36, months to the date + 3), capped at 60), so it matches the options.
+ * How an option with no finish (not reached within the goal horizon) is worded. The horizon follows the
+ * goal's date (goalHorizonMonths: max(36, months to the date + 3), capped at 60), so no finish means after
+ * the date whenever the date is inside the horizon; without a date (or past the 60-month cap) it is
+ * "over N years" for the horizon (Oct 24, 2026 fix: a 4-year goal was worded "over 3 years").
  */
-function optionLine(o: PlanOption, target: number | null, beyond: string): string {
+function beyondHorizon(today: string, targetDate: string | null): Beyond {
+  const horizon = goalHorizonMonths(today, targetDate);
+  if (targetDate && monthsBetween(today, targetDate) < horizon) {
+    return { clause: `it won't get there by ${monthYear(targetDate)}`, fact: `after ${monthYear(targetDate)}` };
+  }
+  const years = `over ${horizonYears(horizon)} years`;
+  return { clause: `it takes ${years}`, fact: years };
+}
+
+function optionLine(o: PlanOption, target: number | null, beyond: Beyond): string {
   const toward = target !== null ? `to ${formatCad(target)}` : 'there';
   if (o.useSavings) {
     const step = o.components[0]?.steps[0]?.title ?? `Move ${formatCad(o.useSavings.amount)}`;
@@ -88,14 +104,14 @@ function optionLine(o: PlanOption, target: number | null, beyond: string): strin
   }
   if (one && o.monthlyTotal > 0) {
     const step1 = `Step 1: ${o.label} frees ${formatCad(one.freesPerMonth)}/mo to close your ${formatCad(one.shortfall)}/mo gap.`;
-    const finish = o.finishDate ? `, getting you ${toward} by ${monthYear(o.finishDate)}` : `, but it takes ${beyond}`;
+    const finish = o.finishDate ? `, getting you ${toward} by ${monthYear(o.finishDate)}` : `, but ${beyond.clause}`;
     return `${step1} Step 2: ${formatCad(o.monthlyTotal)}/mo goes toward it${finish}.`;
   }
   if (o.monthlyTotal <= 0) {
     const freed = o.components.filter((c) => c.template === 'category_cap').reduce((s, c) => s + c.monthlyAmount, 0);
     return `${o.label} frees ${formatCad(freed)}/mo, but spending would still be above income, so nothing reaches the goal yet.`;
   }
-  if (!o.finishDate) return `${o.label} puts ${formatCad(o.monthlyTotal)}/mo toward it, but it takes ${beyond}.`;
+  if (!o.finishDate) return `${o.label} puts ${formatCad(o.monthlyTotal)}/mo toward it, but ${beyond.clause}.`;
   const late = o.meetsTargetDate === false ? " That's after your date, the closest that still fits." : '';
   return `${o.label} gets you ${toward} by ${monthYear(o.finishDate)} at ${formatCad(o.monthlyTotal)}/mo.${late}`;
 }
@@ -119,7 +135,7 @@ function replyPlan(
   if (constraints.noCuts) facts.noCuts = true;
   const targetDate = constraints.targetDate ?? goal.targetDate;
   if (targetDate) facts.targetDate = monthYear(targetDate);
-  const beyond = `over ${horizonYears(goalHorizonMonths(today, targetDate))} years`;
+  const beyond = beyondHorizon(today, targetDate);
   if (options.length === 0) {
     return {
       fallback: "Nothing is left over right now and there's no flexible spending to trim, so no plan fits yet.",
@@ -131,7 +147,7 @@ function replyPlan(
   const freed = pick.components.filter((c) => c.template === 'category_cap').reduce((sum, c) => sum + c.monthlyAmount, 0);
   Object.assign(facts, {
     option: pick.label, towardGoalPerMonth: pick.monthlyTotal,
-    finish: pick.finishDate ? monthYear(pick.finishDate) : pick.monthlyTotal > 0 ? beyond : 'not while spending is above income',
+    finish: pick.finishDate ? monthYear(pick.finishDate) : pick.monthlyTotal > 0 ? beyond.fact : 'not while spending is above income',
     meetsTargetDate: pick.meetsTargetDate ?? 'no date', fit: pick.fit.verdict, reachesGoal: pick.finishDate !== null,
   });
   if (freed > 0) facts.capsFreePerMonth = freed;
