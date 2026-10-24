@@ -7,7 +7,7 @@ export interface Speech {
   toggle: () => void;
 }
 
-/** Scout's voice input: a thin wrapper over the shared useSpeechInput hook (en-CA, plain-language errors). */
+/** Luca's voice input: a thin wrapper over the shared useSpeechInput hook (en-CA, plain-language errors). */
 export function useSpeech(onText: (text: string) => void, onError?: (message: string) => void): Speech {
   const speech = useSpeechInput({ onFinal: onText, onError });
   return {

@@ -17,4 +17,4 @@ const hostname = process.env.WAYMARK_HOST ?? '127.0.0.1';
 if (hostname !== '127.0.0.1' && hostname !== 'localhost') {
   console.warn(`⚠ API listening on ${hostname} with no auth — anyone on this network can read and change data.`);
 }
-serve({ fetch: app.fetch, port, hostname }, () => console.log(`Waymark API → http://${hostname}:${port}/api`));
+serve({ fetch: app.fetch, port, hostname }, () => console.log(`Ask Luca API → http://${hostname}:${port}/api`));

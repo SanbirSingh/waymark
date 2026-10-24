@@ -8,6 +8,7 @@ import { lifeStageLabel } from '../lib/format';
 import { Button, Skeleton } from '../components/ui';
 import { Avatar } from '../components/visual';
 import { Icon } from '../components/icons';
+import { LucaLogo } from '../components/scout/ScoutMark';
 import { ErrorState } from '../components/States';
 
 export function Welcome(): ReactNode {
@@ -45,8 +46,11 @@ export function Welcome(): ReactNode {
 
   return (
     <div className="flex flex-col gap-4 pt-2">
-      <section className="hero-surface animate-rise flex min-h-96 flex-col justify-between rounded-3xl p-6 shadow-pop">
-        <span className="flex size-11 items-center justify-center rounded-pill bg-on-hero/10"><Icon name="piggy" /></span>
+      <section className="hero-surface animate-rise flex min-h-96 flex-col justify-between rounded-3xl bg-position-[right_-36px_top_-64px] p-6 shadow-pop">
+        <div className="space-y-2">
+          <LucaLogo reversed />
+          <p className="eyebrow text-hero-muted">Your money concierge</p>
+        </div>
         <div className="space-y-3">
           <h1 className="text-4xl font-bold leading-tight tracking-tighter">Know what to do next with your money.</h1>
           <p className="text-base text-hero-muted">One small step at a time. No bank login.</p>

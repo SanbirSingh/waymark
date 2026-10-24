@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Waymark Architecture</title>
+<title>Ask Luca Architecture</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: one reading column (≈1040px) on Waymark's soft grey canvas; white cards only where a figure or table needs a frame. */
+/* Layout: one reading column (≈1040px) on Ask Luca's soft grey canvas; white cards only where a figure or table needs a frame. */
 :root {
   --canvas: #F2F2F4;
   --card: #FFFFFF;
@@ -17,7 +17,7 @@
   --muted: #5B5D66;
   --line: #E1E1E7;
   --line-strong: #B9BAC4;
-  --ai: #2F5BD3;          /* the AI boundary: Scout / Claude CLI */
+  --ai: #2F5BD3;          /* the AI boundary: Luca / Claude CLI */
   --ai-soft: #E8EEFC;
   --live: #1E7A3E;
   --wip: #9A5B00;
@@ -138,9 +138,9 @@ a { color: inherit; }
 <div class="wrap">
 
   <header class="hero">
-    <div class="eyebrow">Waymark · how it works · Oct 24, 2026</div>
-    <h1>Code decides the numbers.<br>Scout only explains them.</h1>
-    <p>Waymark is a local-first Canadian finance app. Everything runs on one laptop: a React app, a Node API, one SQLite file, and the Claude CLI as the AI. No bank login, no cloud database.</p>
+    <div class="eyebrow">Ask Luca · how it works · Oct 24, 2026</div>
+    <h1>Code decides the numbers.<br>Luca only explains them.</h1>
+    <p>Ask Luca is a local-first Canadian finance app. Everything runs on one laptop: a React app, a Node API, one SQLite file, and the Claude CLI as the AI. No bank login, no cloud database.</p>
     <div class="hero-stats" aria-label="Project at a glance">
       <div class="stat"><b>24</b><span>database tables</span></div>
       <div class="stat"><b>12</b><span>migrations</span></div>
@@ -175,7 +175,7 @@ a { color: inherit; }
           <text x="105" y="185" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Phone / browser</text>
           <text x="105" y="207" text-anchor="middle" font-size="12" fill="var(--muted)">React 19 + Tailwind</text>
           <text x="105" y="225" text-anchor="middle" font-size="12" fill="var(--muted)">Home · Plan · Add</text>
-          <text x="105" y="243" text-anchor="middle" font-size="12" fill="var(--muted)">Pulse · Scout · Me</text>
+          <text x="105" y="243" text-anchor="middle" font-size="12" fill="var(--muted)">Pulse · Luca · Me</text>
 
           <!-- Vite -->
           <rect x="235" y="175" width="120" height="80" rx="18" fill="var(--card)" stroke="var(--line-strong)"/>
@@ -290,11 +290,11 @@ a { color: inherit; }
     </div>
   </section>
 
-  <!-- 2. Ask Scout lifecycle -->
+  <!-- 2. Ask Luca lifecycle -->
   <section>
     <div class="section-head">
       <div class="eyebrow">2 · One question, end to end</div>
-      <h2>What happens when you ask Scout something</h2>
+      <h2>What happens when you ask Luca something</h2>
       <p class="muted">Example: “Where did my money go last month?” Two AI calls, about 6 seconds, every number from the engine.</p>
     </div>
     <figure class="card">
@@ -374,8 +374,8 @@ a { color: inherit; }
           <tr><td><code>parse_entry</code></td><td>Add</td><td>Your typed or spoken text, category list</td><td>Amount must be a number you wrote; you confirm before saving</td></tr>
           <tr><td><code>parse_receipt</code></td><td>Add</td><td>One receipt photo in its own temp folder (read-only), deleted after</td><td>File verified by bytes, 8 MB cap; you confirm</td></tr>
           <tr><td><code>parse_goal</code></td><td>Onboarding, goals</td><td>Your goal sentence, today’s date</td><td>Amounts only from your words; years are never amounts</td></tr>
-          <tr><td><code>scout_route</code></td><td>Scout</td><td>Question, last 6 messages, a summary (life stage, goal name, loan names, top categories, cushion months)</td><td>Only allowed visual types; prices must appear in your question</td></tr>
-          <tr><td><code>scout_frame</code></td><td>Scout</td><td>The numbers in the visuals being shown</td><td>Guard: ≤ 2 sentences, numbers ⊂ facts</td></tr>
+          <tr><td><code>scout_route</code></td><td>Luca</td><td>Question, last 6 messages, a summary (life stage, goal name, loan names, top categories, cushion months)</td><td>Only allowed visual types; prices must appear in your question</td></tr>
+          <tr><td><code>scout_frame</code></td><td>Luca</td><td>The numbers in the visuals being shown</td><td>Guard: ≤ 2 sentences, numbers ⊂ facts</td></tr>
           <tr><td><code>plan_turn</code></td><td>Plan builder</td><td>Your message, the draft goal and constraints</td><td>Every field must match your message, else rule-based reading</td></tr>
           <tr><td><code>plan_reply</code> · <code>plan_checkin</code> · <code>plan_review</code></td><td>Plans</td><td>Computed plan facts</td><td>Guard + no scolding words</td></tr>
           <tr><td><code>trend_note</code></td><td>Home (weekly)</td><td>Top 3 detected trends</td><td>Guard; cached once per week</td></tr>
@@ -433,11 +433,11 @@ a { color: inherit; }
         <div class="tbl"><div class="tbl-head"><span class="tbl-name">rules_registry</span><span class="rows">19</span></div><span class="cols">rule versions + internal sources</span></div>
       </article>
       <article class="db-group">
-        <header><h3>Scout &amp; peers</h3><span class="muted" style="font-size:12.5px">conversations and example strategies</span></header>
+        <header><h3>Luca &amp; peers</h3><span class="muted" style="font-size:12.5px">conversations and example strategies</span></header>
         <div class="tbl"><div class="tbl-head"><span class="tbl-name">scout_conversations</span><span class="rows">0</span></div><span class="cols">one chat thread</span><span class="fk">→ users</span></div>
         <div class="tbl"><div class="tbl-head"><span class="tbl-name">scout_messages</span><span class="rows">0</span></div><span class="cols">text, visual blocks, follow-ups</span><span class="fk">→ conversations</span></div>
         <div class="tbl"><div class="tbl-head"><span class="tbl-name">pulse_strategies</span><span class="rows">63</span></div><span class="cols">example peer strategies + fit conditions, tags</span></div>
-        <div class="tbl"><div class="tbl-head"><span class="tbl-name">trend_notes</span><span class="rows">0</span></div><span class="cols">weekly “Scout noticed” cache</span><span class="fk">→ users</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">trend_notes</span><span class="rows">0</span></div><span class="cols">weekly “Luca noticed” cache</span><span class="fk">→ users</span></div>
       </article>
       <article class="db-group">
         <header><h3>System</h3><span class="muted" style="font-size:12.5px">cache, metrics, layout memory</span></header>
@@ -500,7 +500,7 @@ a { color: inherit; }
       </ul></div>
       <div class="mod"><h3>Show</h3><ul>
         <li><code>widgets</code><span>which cards each person sees</span></li>
-        <li><code>scoutBlocks</code><span>builds every Scout visual</span></li>
+        <li><code>scoutBlocks</code><span>builds every Luca visual</span></li>
         <li><code>why</code><span>Now / Expected / Because rows</span></li>
       </ul></div>
       <div class="mod"><h3>Canada</h3><ul>
@@ -528,11 +528,11 @@ a { color: inherit; }
       <p class="muted">On a laptop the app renders inside a phone frame with a demo panel beside it, so anyone can switch between the 8 personas.</p>
     </div>
     <div class="tabs">
-      <div class="tab"><h3>Home</h3><ul><li>Safety-net hero</li><li>Your one thing</li><li>Where your money goes</li><li>Scout noticed</li></ul></div>
+      <div class="tab"><h3>Home</h3><ul><li>Safety-net hero</li><li>Your one thing</li><li>Where your money goes</li><li>Luca noticed</li></ul></div>
       <div class="tab"><h3>Plan</h3><ul><li>Goals + prediction</li><li>Plan builder chat</li><li>Strategies</li><li>More ideas</li></ul></div>
       <div class="tab"><h3>Add</h3><ul><li>Frequent buttons</li><li>Type or say it</li><li>Manual entry</li><li>Receipt photo</li></ul></div>
       <div class="tab"><h3>Pulse</h3><ul><li>Peer strategies</li><li>How it works</li><li>People like you</li><li>If you try it</li></ul></div>
-      <div class="tab"><h3>Scout</h3><ul><li>Ask anything</li><li>Answers as charts</li><li>Follow-up chips</li></ul></div>
+      <div class="tab"><h3>Luca</h3><ul><li>Ask anything</li><li>Answers as charts</li><li>Follow-up chips</li></ul></div>
     </div>
     <p class="muted" style="font-size:13.5px">Plus <b>Me</b> (profile, accounts, preferences), <b>Onboarding</b> (14 questions) and <b>Trends</b>.</p>
   </section>
@@ -553,7 +553,7 @@ a { color: inherit; }
           <tr><td>Money</td><td><code>GET/POST transactions</code> · <code>PATCH/DELETE transactions/:id</code> · <code>GET quick-add</code> · <code>POST parse-entry</code> · <code>POST receipt</code> · <code>GET/POST/PUT accounts</code></td><td><span class="status live">Live</span></td></tr>
           <tr><td>Decisions</td><td><code>POST suggestions/:id/respond</code> · <code>/undo</code> · <code>POST afford</code> · <code>POST goal</code></td><td><span class="status live">Live</span></td></tr>
           <tr><td>Strategies</td><td><code>GET strategies</code> · <code>GET strategies/:id</code> · <code>GET /pulse</code> · <code>GET /pulse/:id</code> · <code>POST pulse/:id/try</code></td><td><span class="status live">Live</span></td></tr>
-          <tr><td>Scout</td><td><code>GET scout</code> · <code>POST scout</code> · <code>POST scout/new</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Luca</td><td><code>GET scout</code> · <code>POST scout</code> · <code>POST scout/new</code></td><td><span class="status live">Live</span></td></tr>
           <tr><td>Goal plans</td><td><code>POST plans/draft</code> · <code>POST plans/draft/:id/accept</code> · <code>GET goals</code> · <code>GET goals/:id/plan</code> · <code>POST goals/:id/close</code></td><td><span class="status live">Live</span></td></tr>
           <tr><td>Trends</td><td><code>GET trends</code></td><td><span class="status live">Live</span></td></tr>
           <tr><td>Recurring</td><td><code>GET/POST/PATCH/DELETE recurring</code> · <code>GET upcoming</code> · confirm / skip · dismiss</td><td><span class="status live">Live (API)</span></td></tr>
@@ -608,10 +608,10 @@ data/          app.db, statcan/*.json, backups/</pre></div>
     <div class="roadmap">
       <div class="lane"><span class="status live">Live</span><ul>
         <li>Onboarding, 8 demo personas, phone frame on desktop</li>
-        <li>Home: Quick win / Your next step, spending donut, Scout noticed, accounts + net worth</li>
+        <li>Home: Quick win / Your next step, spending donut, Luca noticed, accounts + net worth</li>
         <li>Add: frequent (by time of day), voice/text, manual, receipt</li>
-        <li>Ask Scout with visual answers</li>
-        <li>Goal plans: build with Scout, two-phase, prediction, check-ins, review</li>
+        <li>Ask Luca with visual answers</li>
+        <li>Goal plans: build with Luca, two-phase, prediction, check-ins, review</li>
         <li>Trends + evidence on every suggestion; structured “why”</li>
         <li>Personalised Pulse (63 Canadian examples, sized to you)</li>
         <li>Guided money moves; recurring bills API</li>
@@ -628,7 +628,7 @@ data/          app.db, statcan/*.json, backups/</pre></div>
     </div>
   </section>
 
-  <footer>Waymark MVP · local demo · educational, not financial advice · numbers above reflect the freshly seeded dev database on Oct 24, 2026.</footer>
+  <footer>Ask Luca MVP · local demo · educational, not financial advice · numbers above reflect the freshly seeded dev database on Oct 24, 2026.</footer>
 </div>
 
 </body>

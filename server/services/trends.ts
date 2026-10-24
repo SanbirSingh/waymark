@@ -1,4 +1,4 @@
-// Trends and the weekly "Scout noticed" note. The engine detects every trend; AI may only reword the
+// Trends and the weekly "Luca noticed" note. The engine detects every trend; AI may only reword the
 // top signals, at most once per user per ISO week. Home reads the stored note and never calls AI.
 import type { AiText } from '../../shared/api.ts';
 import type { TrendSignal, TrendsResponse } from '../../shared/insights.ts';
@@ -9,7 +9,7 @@ import type { EngineInput } from '../engine/types.ts';
 import { getTrendNote, upsertTrendNote, type StoredTrendNote } from '../repo/trends.ts';
 import { ai, loadEngineInput, withinBudget } from './context.ts';
 
-/** 13 months of history so 12-month trends have full months (same window as Ask Scout). */
+/** 13 months of history so 12-month trends have full months (same window as Ask Luca). */
 export const TREND_HISTORY_MONTHS = 13;
 /** The note covers the top 3 signals; a different top 3 means a different note. */
 const NOTE_SIGNALS = 3;

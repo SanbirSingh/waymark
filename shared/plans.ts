@@ -1,5 +1,5 @@
-// Goal plans: build a plan with Scout, then track it (progress, habit-based prediction, monthly check-ins, final review).
-// The engine builds options and predictions; Scout parses what you say and frames the reply.
+// Goal plans: build a plan with Luca, then track it (progress, habit-based prediction, monthly check-ins, final review).
+// The engine builds options and predictions; Luca parses what you say and frames the reply.
 
 import type { MoveProposal } from './accounts.ts';
 import type { StrategyView } from './api.ts';
@@ -120,7 +120,7 @@ export interface PlanDraftRequest {
 }
 export interface PlanDraftResponse {
   draftId: string;
-  goal: PlanGoalDraft | null;         // null = Scout still needs the amount or what it's for
+  goal: PlanGoalDraft | null;         // null = Luca still needs the amount or what it's for
   constraints: PlanConstraints;
   options: PlanOption[];              // 0–4 (0 while the goal is incomplete; a "Use savings" option may lead 3 monthly ones)
   reply: ScoutText;                   // ≤ 2 sentences

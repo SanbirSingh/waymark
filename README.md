@@ -1,4 +1,4 @@
-# Waymark — persona-driven personal finance (MVP)
+# Ask Luca — persona-driven personal finance (MVP)
 
 A local-first demo of a finance app that understands a person, builds their home screen, and turns suggestions into tracked strategies. Canadian context (TFSA / FHSA / RRSP, Statistics Canada data). No bank linking, no cloud, no API keys.
 

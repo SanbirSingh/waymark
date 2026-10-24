@@ -1,5 +1,5 @@
 // Accounts engine: estimated balances, account views, net worth, and guided money moves.
-// Pure and deterministic (no I/O). Waymark never moves real money: a move is something Scout proposes,
+// Pure and deterministic (no I/O). Ask Luca never moves real money: a move is something Luca proposes,
 // the user does in their bank app, and confirms with "Done".
 //
 // BALANCE ESTIMATION RULE (shared by every function here)

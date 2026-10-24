@@ -12,7 +12,7 @@ import { ScoutAnswer, SendError, ThinkingRow, UserBubble } from '../components/s
 import { useScoutChat } from '../components/scout/useScoutChat';
 
 const STATUS_TOAST: Record<Exclude<SuggestionStatus, 'pending'>, string> = {
-  yes: 'Added to your plan.', no: 'Got it, Scout will skip that.', later: 'Scout will bring it back later.',
+  yes: 'Added to your plan.', no: 'Got it, Luca will skip that.', later: 'Luca will bring it back later.',
 };
 
 function prefersReducedMotion(): boolean {
@@ -34,7 +34,7 @@ export function Scout(): ReactNode {
     const wasSettled = settled.current;
     settled.current = true;
     const last = messages[messages.length - 1];
-    // A fresh Scout answer: show its top (label + sentence + first chart), not the end of a tall block list.
+    // A fresh Luca answer: show its top (label + sentence + first chart), not the end of a tall block list.
     if (wasSettled && !sending && !failed && last?.role === 'scout') {
       document.getElementById(`scout-msg-${last.id}`)?.scrollIntoView({ block: 'start', behavior });
       return;
@@ -59,7 +59,7 @@ export function Scout(): ReactNode {
   return (
     <div className="pb-28">
       <header className="flex items-center justify-between gap-3 pb-4">
-        <h1 className="text-3xl font-bold tracking-tight">Scout</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Luca</h1>
         <button
           type="button" onClick={() => { chat.startNew(); input.current?.focus(); }} aria-label="New chat"
           className="flex size-11 items-center justify-center rounded-pill bg-card text-ink shadow-soft"
@@ -79,7 +79,7 @@ export function Scout(): ReactNode {
 
       {empty ? <ScoutEmpty starters={chat.starters} onAsk={ask} /> : null}
 
-      <div role="log" aria-label="Conversation with Scout" aria-live="polite" aria-relevant="additions" className="flex flex-col">
+      <div role="log" aria-label="Conversation with Luca" aria-live="polite" aria-relevant="additions" className="flex flex-col">
         {messages.map((m, i) => {
           const prev = messages[i - 1];
           const gap = i === 0 ? '' : m.role === 'user' ? 'mt-8' : prev?.role === 'user' ? 'mt-3' : 'mt-8';

@@ -23,10 +23,10 @@ function Composer({ sending, onSend }: { sending: boolean; onSend: (t: string) =
   const can = value.trim().length > 0 && !sending;
   const submit = (e: FormEvent): void => { e.preventDefault(); if (!can) return; onSend(value); setValue(''); };
   return (
-    <form onSubmit={submit} aria-label="Tell Scout about your goal" className="fixed inset-x-0 bottom-[5.75rem] z-20 mx-auto w-full max-w-md px-4">
+    <form onSubmit={submit} aria-label="Tell Luca about your goal" className="fixed inset-x-0 bottom-[5.75rem] z-20 mx-auto w-full max-w-md px-4">
       <div className="flex items-center gap-1 rounded-pill bg-card/85 py-1.5 pl-5 pr-1.5 shadow-pop ring-1 ring-border backdrop-blur-xl backdrop-saturate-150">
-        <label htmlFor="plan-input" className="sr-only">Tell Scout about your goal</label>
-        <input id="plan-input" type="text" value={value} maxLength={MAX} autoComplete="off" enterKeyHint="send" placeholder="Tell Scout your goal…" onChange={(e) => setValue(e.target.value)}
+        <label htmlFor="plan-input" className="sr-only">Tell Luca about your goal</label>
+        <input id="plan-input" type="text" value={value} maxLength={MAX} autoComplete="off" enterKeyHint="send" placeholder="Tell Luca your goal…" onChange={(e) => setValue(e.target.value)}
           className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted" />
         <button type="submit" disabled={!can} aria-label="Send" className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-brand text-on-brand transition-opacity disabled:opacity-30"><Icon name="arrow-right" size={20} /></button>
       </div>
@@ -34,7 +34,7 @@ function Composer({ sending, onSend }: { sending: boolean; onSend: (t: string) =
   );
 }
 
-/** Plan builder chat: say a goal, Scout replies with up to three ways to get there. */
+/** Plan builder chat: say a goal, Luca replies with up to three ways to get there. */
 export function PlanBuilder(): ReactNode {
   const userId = useRequiredUserId();
   const navigate = useNavigate();
@@ -98,10 +98,10 @@ export function PlanBuilder(): ReactNode {
         {messages.map((m, i) => m.role === 'user' ? (
           <div key={i} className="flex justify-end"><p className="max-w-[85%] break-words rounded-3xl rounded-br-lg bg-brand px-4 py-2.5 text-base text-on-brand">{m.text}</p></div>
         ) : (
-          <div key={i} className="space-y-1.5"><div className="flex items-center gap-2"><ScoutMark /><span className="text-xs font-bold tracking-wide text-muted">Scout</span></div><p className="break-words text-base">{m.text}</p></div>
+          <div key={i} className="space-y-1.5"><div className="flex items-center gap-2"><ScoutMark /><span className="text-xs font-bold tracking-wide text-muted">Luca</span></div><p className="w-fit max-w-[92%] break-words rounded-3xl rounded-bl-lg border border-cloud-edge bg-cloud px-4 py-3 text-base">{m.text}</p></div>
         ))}
         {pending ? <div className="flex justify-end"><p className="max-w-[85%] break-words rounded-3xl rounded-br-lg bg-brand px-4 py-2.5 text-base text-on-brand opacity-70">{pending}</p></div> : null}
-        {sending ? <p className="text-sm text-muted" role="status">Scout is thinking…</p> : null}
+        {sending ? <p className="text-sm text-muted" role="status">Luca is thinking…</p> : null}
       </div>
 
       {first && !sending ? (

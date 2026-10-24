@@ -134,7 +134,7 @@ export const CLASSIFY_BUDGET_MS = Math.min(AI_BUDGET_MS, Number(process.env.WAYM
 const MIN_EXPLAIN_MS = 1500;
 
 /**
- * Can I afford it? Scout classifies the purchase (details only from the user's words; keyword fallback on
+ * Can I afford it? Luca classifies the purchase (details only from the user's words; keyword fallback on
  * timeout or with AI off), the engine adds the commonly forgotten extras and judges the verdict on that true
  * cost. When the request carries `context` (details the user confirmed/edited) the AI call is skipped.
  */

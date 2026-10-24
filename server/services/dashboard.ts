@@ -31,7 +31,7 @@ export function listUserItems(): UserListItem[] {
 
 /**
  * Home: deterministic only — zero AI calls. Shows the one top suggestion; the rest are on Plan
- * (GET /suggestions). The engine writes the one-line summary; the "Scout noticed" note is the one
+ * (GET /suggestions). The engine writes the one-line summary; the "Luca noticed" note is the one
  * stored by GET /trends this week (same top signals), else the deterministic note.
  * Loads 13 months of history (features use their own fixed windows) so trends match GET /trends.
  */

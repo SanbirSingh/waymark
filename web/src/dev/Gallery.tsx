@@ -40,7 +40,7 @@ export function Gallery(): ReactNode {
         </button>
       </header>
 
-      <Section title="Scout blocks">
+      <Section title="Luca blocks">
         {fx.allBlocks.map((b) => (
           <div key={b.id} id={b.id}><ScoutBlockView block={b.block} onRespondSuggestion={() => undefined} /></div>
         ))}

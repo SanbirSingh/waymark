@@ -1,5 +1,5 @@
 // Goal plans: 2–3 deterministic options (Steady / Balanced / Faster, or Slower when the date is out of
-// reach) sized from the user's real left-over money and spending trends. Scout only words the reply.
+// reach) sized from the user's real left-over money and spending trends. Luca only words the reply.
 //
 // Sizing (reviewable thresholds):
 // - Savings transfers use a share of the observed monthly left-over (income − spending; transfers to

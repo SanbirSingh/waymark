@@ -1,4 +1,4 @@
-// Ask Scout: AI routes the question to engine blocks and writes a ≤ 2-sentence framing.
+// Ask Luca: AI routes the question to engine blocks and writes a ≤ 2-sentence framing.
 // The engine computes every number; if AI is slow or off, deterministic routing and lines take over.
 import type { AiText } from '../../shared/api.ts';
 import type { AskScoutResponse, ScoutBlock, ScoutConversationResponse, ScoutMessage } from '../../shared/scout.ts';
@@ -28,7 +28,7 @@ const SCOUT_HISTORY_MONTHS = 13;
 
 export const OUT_OF_SCOPE_TEXT = "I can explain your own numbers and common guidelines, but I can't recommend specific investments or give tax or legal advice.";
 /** Prompt-injection attempts get their own deterministic line (not the investments/tax/legal one). */
-export const INJECTION_TEXT = 'I can only help with questions about your money in Waymark.';
+export const INJECTION_TEXT = 'I can only help with questions about your money in Ask Luca.';
 export const NO_BLOCKS_TEXT = 'Try asking about your spending, a purchase, or a goal.';
 
 function routeContext(input: EngineInput, features: ReturnType<typeof computeFeatures>): ScoutRouteContext {

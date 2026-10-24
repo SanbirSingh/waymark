@@ -1,4 +1,4 @@
-// Goal plans: a short chat with Scout builds the plan (engine options, AI parses + frames), then tracking
+// Goal plans: a short chat with Luca builds the plan (engine options, AI parses + frames), then tracking
 // (progress, habit-based prediction, monthly check-ins, final review). The engine decides every number.
 import type { AiText, StrategyView } from '../../shared/api.ts';
 import type { TrendSignal } from '../../shared/insights.ts';
@@ -55,7 +55,7 @@ function isComplete(goal: PlanGoalDraft): boolean {
   return (goal.targetAmount !== null && goal.targetAmount > 0) || goal.kind === 'emergency_fund' || goal.kind === 'pay_off_debt';
 }
 
-/** The goal when Scout knows enough to build options (an amount, or a kind with a natural target). */
+/** The goal when Luca knows enough to build options (an amount, or a kind with a natural target). */
 function completeGoal(goal: PlanGoalDraft | null): PlanGoalDraft | null {
   return goal && isComplete(goal) ? goal : null;
 }

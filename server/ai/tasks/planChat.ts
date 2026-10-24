@@ -416,7 +416,7 @@ Return {"text": "..."}.`),
   });
 }
 
-/** Scout's reply in the plan chat (what changed, or the recommended option). */
+/** Luca's reply in the plan chat (what changed, or the recommended option). */
 export function framePlanReply(provider: AiProvider, input: PlanNoteInput): Promise<AiText> {
   return planNote(provider, input, {
     task: 'plan_reply', maxChars: PLAN_NOTE_MAX_CHARS,

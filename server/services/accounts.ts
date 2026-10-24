@@ -55,7 +55,7 @@ export function suggestionDrafts(userId: string, input: EngineInput, features: F
   return withMoveProposals(drafts, proposalsFor(userId, input, features), input.accounts);
 }
 
-/** recommend → move proposals → sync pending rows (one place for Home, Plan and Scout). */
+/** recommend → move proposals → sync pending rows (one place for Home, Plan and Luca). */
 export function syncSuggestions(userId: string, input: EngineInput, features: Features, signals: TrendSignal[]): SuggestionView[] {
   return syncPendingSuggestions(userId, suggestionDrafts(userId, input, features, signals));
 }

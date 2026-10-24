@@ -1,4 +1,4 @@
-// Weekly "Scout noticed" note: one row per user (the last AI attempt's ISO week + signal key + note).
+// Weekly "Luca noticed" note: one row per user (the last AI attempt's ISO week + signal key + note).
 import { eq } from 'drizzle-orm';
 import type { AiText } from '../../shared/api.ts';
 import { db, schema } from '../db/client.ts';

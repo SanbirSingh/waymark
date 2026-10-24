@@ -1,5 +1,5 @@
 // Deterministic trend detection over the user's own monthly series. No AI: the engine finds the
-// trend, suggestions cite it as evidence, and Scout's weekly note may only reword these signals.
+// trend, suggestions cite it as evidence, and Luca's weekly note may only reword these signals.
 //
 // Series use full calendar months only (same rule as features.ts: the current month and a partial
 // first month are excluded), up to 12, oldest first, zero-filled inside the covered range.
@@ -311,7 +311,7 @@ export function detectTrend(points: TrendPoint[], opts: DetectOptions = {}): Det
   const clean = points.map((p) => ({ month: p.month, value: round(p.value) }));
   const w = windows(clean);
   const direction = directionOf(w);
-  // Whole percent: the one number every place cites (Trends, evidence chips, suggestions, Scout).
+  // Whole percent: the one number every place cites (Trends, evidence chips, suggestions, Luca).
   const changePct = w.before <= 0 ? null : Math.round(((w.recent - w.before) / w.before) * 100);
   return {
     points: clean,
@@ -524,7 +524,7 @@ export function trendForGroup(signals: TrendSignal[], group: CategoryGroup): Tre
 }
 
 // ---------------------------------------------------------------------------
-// "Scout noticed" note
+// "Luca noticed" note
 // ---------------------------------------------------------------------------
 
 function isNotable(s: TrendSignal): boolean {

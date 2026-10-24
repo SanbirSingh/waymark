@@ -1,4 +1,4 @@
-// Ask Scout, AI call 1: pick which engine-built blocks answer the question. Params only, never numbers to show.
+// Ask Luca, AI call 1: pick which engine-built blocks answer the question. Params only, never numbers to show.
 import { z } from 'zod';
 import { CATEGORIES, CATEGORY_KEYS, GROUPS } from '../../../shared/categories.ts';
 import type { CategoryGroup, TxCategory } from '../../../shared/categories.ts';

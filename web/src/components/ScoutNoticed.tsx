@@ -9,13 +9,13 @@ import { ScoutMark } from './scout/ScoutMark';
 
 const asOfFormat = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric' });
 
-/** "Scout noticed": the top three trends as graphs, each with one short caption. No paragraph. */
+/** "Luca noticed": the top three trends as graphs, each with one short caption. No paragraph. */
 export function ScoutNoticed({ trends: rawTrends }: { trends: TrendSignal[] | null | undefined }): ReactNode {
   const trends = (rawTrends ?? []).filter((t) => Array.isArray(t.points) && t.points.length >= 2).slice(0, 3);
   if (trends.length === 0) return null;
   return (
-    <Card as="div" className="space-y-4" aria-label="Scout noticed">
-      <div className="flex items-center gap-2"><ScoutMark /><h2 className="text-base font-bold tracking-tight">Scout noticed</h2></div>
+    <Card as="div" className="space-y-4" aria-label="Luca noticed">
+      <div className="flex items-center gap-2"><ScoutMark /><h2 className="text-base font-bold tracking-tight">Luca noticed</h2></div>
       <ul className="divide-y divide-border">
         {trends.map((t) => {
           const bad = isBadTrend(t);

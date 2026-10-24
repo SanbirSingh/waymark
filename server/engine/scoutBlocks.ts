@@ -1,4 +1,4 @@
-// Ask Scout visual blocks. Scout (AI) only chooses which block to show and with which parameters;
+// Ask Luca visual blocks. Luca (AI) only chooses which block to show and with which parameters;
 // every number in a block is computed here from the user's own data.
 //
 // Spending above income (left-over ≤ 0, Oct 24, 2026 QA fix): savings can't grow, so a savings projection
@@ -208,7 +208,7 @@ function cashflow(input: EngineInput, months: 3 | 6 | 12): CashflowBlock | null 
   return { type: 'cashflow', title: `Money in vs out · last ${points.length} months`, points, avgLeftOver };
 }
 
-/** A sensible default monthly amount when Scout didn't name one. null = nothing sensible. */
+/** A sensible default monthly amount when Luca didn't name one. null = nothing sensible. */
 function defaultMonthly(template: StrategyTemplateId, category: TxCategory | null, f: Features, input: EngineInput): number | null {
   if (template === 'category_cap') {
     const spend = category ? f.categoryMonthly[category] ?? 0 : 0;
@@ -320,7 +320,7 @@ function compare(
 }
 
 /**
- * Afford block, judged on the true cost. The item comes from Scout (AI), so the purchase kind may come from it,
+ * Afford block, judged on the true cost. The item comes from Luca (AI), so the purchase kind may come from it,
  * but numbers (distance, nights, people, monthly price) are read only from the user's own question.
  */
 function afford(input: EngineInput, f: Features, item: string, price: number, question?: string): AffordBlock | null {
@@ -380,7 +380,7 @@ function economy(input: EngineInput, f: Features, stat: Parameters<typeof econom
 }
 
 /**
- * Builds one block from Scout's request. Requests are validated defensively (they come from an AI):
+ * Builds one block from Luca's request. Requests are validated defensively (they come from an AI):
  * unknown categories/groups, non-positive prices, bad months or impossible plans give null.
  */
 export function buildScoutBlock(req: ScoutBlockRequest, input: EngineInput, features: Features, ctx: ScoutBlockContext): ScoutBlock | null {
