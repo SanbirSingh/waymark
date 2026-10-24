@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 
 const BUBBLE = 'M57 8 C80 8 98 26 98 49 C98 72 80 90 57 90 H36 L18 104 V49 C18 26 34 8 57 8 Z';
 const SMILE = 'M40 52 Q58 69 76 52';
-/** The Marigold dot sits to one side, above the smile's end, so it reads as an eye. */
-const EYE = { cx: 70, cy: 33, r: 8 };
+/** The Marigold dot sits to one side, above the left end of the smile, so it reads as an eye. */
+const EYE = { cx: 46, cy: 33, r: 8 };
 
 /**
  * Luca's mark: the speech bubble with a smile and a Marigold eye to one side.
