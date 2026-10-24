@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luca Proactive Alert</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=DM+Mono:wght@500&display=swap">
+<style>
+/*
+ * Ask Luca: proactive alert mock for the demo recording (not wired to the app).
+ * Timeline: Home (Priya) → Luca notification drops in → tap → Luca chat with the why, the evidence and a fix → Yes.
+ * Colours are the app tokens (web/src/styles/tokens.css). Numbers match the Priya demo persona.
+ */
+:root {
+  --surface: #f7f5f1; --card: #ffffff; --sunken: #e4e7ec; --ink: #1f2933; --muted: #5a6470;
+  --border: #d9dee3; --brand: #1e3a8a; --on-brand: #ffffff; --marigold: #f5b73b; --cloud: #e4e7ec; --cloud-edge: #b8c0ca;
+  --positive: #3e6b4e; --caution: #8a5a12; --negative: #a33a2a; --bar-3: #b8c0ca;
+  --hero: #1e3a8a; --hero-muted: #c9d3f2; --banner: rgb(255 255 255 / 0.88); --page: #e9e6df;
+  --shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(31 41 51 / 0.06), 0 6px 16px rgb(31 41 51 / 0.06);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --surface: #161b21; --card: #1f262e; --sunken: #2a323c; --ink: #f2eee8; --muted: #b3bbc4;
+  --border: #333c47; --brand: #9db2f0; --on-brand: #161b21; --cloud: #2a323c; --cloud-edge: #3d4754;
+  --positive: #8fd4a4; --caution: #f5b73b; --negative: #ff9c8c; --bar-3: #4a5563;
+  --banner: rgb(42 50 60 / 0.9); --page: #0f1317;
+  --shadow: 0 0 0 1px var(--border);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100dvh; background: var(--page); color: var(--ink);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 32px; padding: 24px 16px;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+.money { font-variant-numeric: tabular-nums; }
+.eyebrow { font-family: "DM Mono", ui-monospace, monospace; font-weight: 500; font-size: 12px; letter-spacing: 0.125em; text-transform: uppercase; }
+
+/* ---------- Controls (outside the phone; crop them out of the recording) ---------- */
+.controls { position: fixed; top: 16px; left: 16px; z-index: 10; display: flex; flex-direction: column; gap: 10px; width: 180px; }
+.controls p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.controls .row { display: flex; gap: 8px; }
+.ctl { min-height: 40px; flex: 1; border-radius: 999px; border: 1.5px solid var(--brand); background: var(--card); color: var(--brand); font-weight: 700; font-size: 14px; cursor: pointer; }
+.ctl.primary { background: var(--brand); color: var(--on-brand); }
+@media (max-width: 860px) { .controls { position: static; width: 100%; max-width: 390px; } body { flex-direction: column; } }
+
+/* ---------- Phone ---------- */
+.fit { position: relative; }
+.phone {
+  position: relative; width: 390px; height: 844px; border-radius: 56px; padding: 12px;
+  background: #0c0f13; box-shadow: 0 0 0 2px #3a414b, 0 30px 80px rgb(0 0 0 / 0.35);
+  transform-origin: top left;
+}
+.screen { position: relative; width: 100%; height: 100%; border-radius: 44px; overflow: hidden; background: var(--surface); }
+.status { position: absolute; inset: 0 0 auto 0; height: 50px; z-index: 40; display: flex; align-items: center; justify-content: space-between; padding: 0 30px 0 34px; font-weight: 700; font-size: 15px; color: var(--ink); pointer-events: none; background: linear-gradient(var(--surface) 78%, transparent); }
+.island { position: absolute; left: 50%; top: 11px; width: 120px; height: 34px; margin-left: -60px; border-radius: 20px; background: #000; z-index: 41; }
+.status .icons { display: flex; gap: 6px; align-items: center; }
+
+/* Views slide between Home and Luca */
+.view { position: absolute; inset: 0; padding: 58px 16px 120px; overflow: hidden; transition: transform 520ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 520ms ease; }
+.view .scroll { transition: transform 1600ms cubic-bezier(0.45, 0, 0.2, 1); }
+#home.away { transform: translateX(-28%); opacity: 0; }
+#chat { transform: translateX(100%); background: var(--surface); }
+#chat.in { transform: none; }
+
+/* Home */
+.top { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 14px; }
+.top small { display: block; font-size: 14px; color: var(--muted); }
+.top h1 { margin: 2px 0 0; font-size: 24px; letter-spacing: -0.02em; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; font-weight: 700; }
+.hero {
+  position: relative; overflow: hidden; border-radius: 28px; padding: 22px; color: #fff; background: var(--hero);
+  box-shadow: 0 12px 36px rgb(30 58 138 / 0.22); margin-bottom: 12px;
+}
+.hero .pill { position: absolute; right: -26px; bottom: -112px; width: 56px; height: 150px; border-radius: 30px; background: var(--marigold); transform: rotate(-30deg); }
+.hero .head { display: flex; justify-content: space-between; align-items: center; color: var(--hero-muted); }
+.hero .building { color: var(--marigold); font-weight: 700; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+.hero .big { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 10px; }
+.hero .num { font-size: 56px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.hero .num span { font-size: 20px; font-weight: 600; color: var(--hero-muted); letter-spacing: 0; margin-left: 6px; }
+.hero .foot { font-size: 14px; color: var(--hero-muted); position: relative; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 22px; }
+.tile { background: var(--card); border-radius: 24px; padding: 16px; box-shadow: var(--shadow); }
+.tile .lbl { font-size: 14px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.tile .val { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; margin: 6px 0 4px; }
+.tile .sub { font-size: 12px; color: var(--muted); }
+.tile .short { color: var(--caution); font-weight: 700; }
+.sec { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 12px; }
+.sec h2 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+.seg { display: flex; background: var(--card); border-radius: 999px; padding: 4px; box-shadow: var(--shadow); font-size: 14px; font-weight: 600; }
+.seg span { padding: 6px 12px; border-radius: 999px; color: var(--muted); white-space: nowrap; }
+.seg .on { background: var(--brand); color: var(--on-brand); }
+.card { background: var(--card); border-radius: 28px; padding: 18px; box-shadow: var(--shadow); }
+.donut-row { display: flex; gap: 16px; align-items: center; }
+.donut { position: relative; width: 132px; height: 132px; flex: none; }
+.donut .c { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.donut .c b { font-size: 22px; letter-spacing: -0.02em; }
+.donut .c small { font-size: 12px; color: var(--muted); }
+.legend { flex: 1; display: grid; gap: 8px; font-size: 14px; }
+.legend div { display: flex; align-items: center; gap: 8px; }
+.legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--bar-3); flex: none; }
+.legend span:last-child { margin-left: auto; color: var(--muted); }
+.legend .hi { font-weight: 700; }
+.legend .hi i { background: var(--brand); }
+.bars { margin-top: 16px; display: grid; gap: 12px; }
+.bar .t { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+.bar .t b { font-weight: 700; }
+.bar .track { height: 8px; border-radius: 999px; background: var(--sunken); overflow: hidden; }
+.bar .fill { height: 100%; border-radius: 999px; background: var(--brand); }
+.bar .fill.m { background: var(--marigold); }
+.afford { margin-top: 12px; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 18px; border-radius: 24px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; font-size: 17px; }
+.afford .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--sunken); display: grid; place-items: center; }
+.afford .chev { margin-left: auto; color: var(--muted); }
+.rising { color: var(--caution); font-weight: 700; font-size: 12px; margin-left: 6px; }
+.focus { animation: focus 1.6s ease-in-out 2; border-radius: 12px; }
+@keyframes focus { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--marigold) 35%, transparent); } }
+
+/* Tab bar */
+.tabs { position: absolute; left: 16px; right: 16px; bottom: 26px; height: 66px; z-index: 30; display: flex; align-items: center; border-radius: 26px; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(18px); box-shadow: 0 0 0 1px var(--border), 0 12px 36px rgb(10 10 20 / 0.18); }
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.tab .ic { width: 48px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.tab.on { color: var(--ink); }
+.tab.on .ic { background: var(--brand); color: var(--on-brand); }
+.tab.center .ic { width: 54px; height: 54px; }
+.tab.center.on .ic { background: var(--sunken); }
+.home-ind { position: absolute; left: 50%; bottom: 8px; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); opacity: 0.85; z-index: 31; }
+
+/* ---------- The notification ---------- */
+.banner {
+  position: absolute; left: 10px; right: 10px; top: 54px; z-index: 50; border-radius: 24px; padding: 13px 14px;
+  background: var(--banner); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  display: flex; gap: 12px; align-items: flex-start;
+  transform: translateY(-160%); opacity: 0; transition: transform 620ms cubic-bezier(0.2, 1.1, 0.3, 1), opacity 300ms ease;
+}
+.banner.show { transform: none; opacity: 1; }
+.banner.gone { transform: translateY(-160%); opacity: 0; transition-duration: 380ms; }
+.banner .app { width: 40px; height: 40px; border-radius: 10px; background: #1e3a8a; display: grid; place-items: center; flex: none; }
+.banner .txt { min-width: 0; flex: 1; }
+.banner .meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.banner .meta b { color: var(--ink); font-weight: 700; letter-spacing: 0.02em; }
+.banner h3 { margin: 2px 0 2px; font-size: 15px; line-height: 1.3; }
+.banner p { margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink); }
+.tap { position: absolute; z-index: 60; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgb(255 255 255 / 0.55); box-shadow: 0 0 0 2px rgb(30 58 138 / 0.35); opacity: 0; pointer-events: none; }
+.tap.go { animation: tap 700ms ease-out forwards; }
+@keyframes tap { 0% { opacity: 0; transform: scale(0.6); } 30% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.6); } }
+
+/* ---------- Luca chat ---------- */
+.chat-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 16px; }
+.chat-head .back { display: flex; gap: 4px; align-items: center; color: var(--muted); font-size: 15px; }
+.chat-head h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+.who { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.bubble { width: fit-content; max-width: 94%; border-radius: 24px 24px 24px 8px; border: 1px solid var(--cloud-edge); background: var(--cloud); padding: 12px 16px; font-size: 16px; line-height: 1.4; }
+.step { opacity: 0; transform: translateY(10px); transition: opacity 420ms ease, transform 420ms ease; }
+.step.on { opacity: 1; transform: none; }
+.stack { display: grid; gap: 12px; }
+.ev h4 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; }
+.ev h4 span { color: var(--muted); font-weight: 600; font-size: 13px; }
+.inout { display: grid; gap: 10px; }
+.gap { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
+.gap b { color: var(--caution); font-size: 18px; }
+.fix .pillrow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.fix .tag { background: var(--marigold); color: #1f2933; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 800; }
+.fix h3 { margin: 0 0 4px; font-size: 18px; letter-spacing: -0.01em; }
+.fix ol { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.fix li { display: flex; justify-content: space-between; gap: 10px; }
+.fix li b { color: var(--positive); }
+.ok { display: flex; gap: 6px; align-items: center; color: var(--positive); font-weight: 700; font-size: 14px; margin-bottom: 12px; }
+.btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.btns span { min-height: 46px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 15px; border: 1.5px solid var(--brand); color: var(--brand); }
+.btns .yes { background: var(--brand); color: var(--on-brand); }
+.btns .yes.pressed { transform: scale(0.96); transition: transform 120ms; }
+.done { display: none; align-items: center; gap: 8px; color: var(--positive); font-weight: 800; font-size: 15px; min-height: 46px; }
+.fix.accepted .btns { display: none; }
+.fix.accepted .done { display: flex; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="controls" aria-label="Mock controls">
+  <p><b>Luca proactive alert</b><br>Plays once on load. Record the phone only.</p>
+  <div class="row">
+    <button class="ctl primary" id="replay" type="button">Replay</button>
+  </div>
+  <div class="row">
+    <button class="ctl" data-theme-btn="light" type="button">Light</button>
+    <button class="ctl" data-theme-btn="dark" type="button">Dark</button>
+  </div>
+</div>
+
+<div class="fit" id="fit">
+<div class="phone" id="phone" role="img" aria-label="Ask Luca: Priya is on Home, Luca sends a notification that spending is ahead of income, tapping it opens Luca's explanation and a one-tap fix">
+  <div class="screen">
+    <div class="island"></div>
+    <div class="status"><span>9:41</span>
+      <span class="icons">
+        <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0M4 7a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+        <svg width="26" height="12" viewBox="0 0 26 12" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="22" height="11" rx="3.5" stroke="currentColor" opacity="0.5"/><rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="1.6" height="4" rx="0.8" fill="currentColor" opacity="0.5"/></svg>
+      </span>
+    </div>
+
+    <!-- ===== Home ===== -->
+    <section class="view" id="home" aria-label="Home">
+      <div class="scroll" id="homeScroll">
+        <div class="top">
+          <div><small>Saturday, October 24</small><h1>Hi, Priya</h1></div>
+          <div class="avatar">P</div>
+        </div>
+
+        <div class="hero">
+          <div class="pill" aria-hidden="true"></div>
+          <div class="head"><span class="eyebrow">Safety net</span>
+            <span class="building"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Building</span>
+          </div>
+          <div class="big">
+            <div class="num money">0.5<span>months</span></div>
+            <svg width="78" height="78" viewBox="0 0 78 78" aria-hidden="true"><circle cx="39" cy="39" r="33" fill="none" stroke="rgb(255 255 255 / .2)" stroke-width="8"/><circle cx="39" cy="39" r="33" fill="none" stroke="#f5b73b" stroke-width="8" stroke-linecap="round" stroke-dasharray="37.3 207.3" transform="rotate(-90 39 39)"/><text x="39" y="44" text-anchor="middle" fill="#fff" font-size="15" font-weight="700" font-family="Plus Jakarta Sans">18%</text></svg>
+          </div>
+          <div class="foot money">$1,200 of $6,621 goal</div>
+        </div>
+
+        <div class="tiles">
+          <div class="tile"><div class="lbl">Left over</div><div class="val money">−$52</div><div class="sub"><span class="short">Short</span> · this month</div></div>
+          <div class="tile"><div class="lbl">Spent</div><div class="val money">$3,126</div><div class="sub">a month · 3-mo avg</div></div>
+        </div>
+
+        <div class="sec"><h2>Where your money goes</h2><div class="seg"><span class="on">1 mo</span><span>3 mo</span></div></div>
+        <div class="card" id="spendCard">
+          <div class="donut-row">
+            <div class="donut">
+              <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
+                <g transform="rotate(-90 66 66)" fill="none" stroke-width="16">
+                  <circle cx="66" cy="66" r="52" stroke="var(--bar-3)" stroke-dasharray="145.5 181.2"/>
+                  <circle cx="66" cy="66" r="52" stroke="var(--brand)" stroke-dasharray="70.9 255.8" stroke-dashoffset="-147.5"/>
+                  <circle cx="66" cy="66" r="52" stroke="var(--bar-3)" stroke-dasharray="40.5 286.2" stroke-dashoffset="-220.4" opacity=".8"/>
+                  <circle cx="66" cy="66" r="52" stroke="var(--bar-3)" stroke-dasharray="20.9 305.8" stroke-dashoffset="-262.9" opacity=".65"/>
+                  <circle cx="66" cy="66" r="52" stroke="var(--bar-3)" stroke-dasharray="14.3 312.4" stroke-dashoffset="-285.8" opacity=".5"/>
+                  <circle cx="66" cy="66" r="52" stroke="var(--bar-3)" stroke-dasharray="24.1 302.6" stroke-dashoffset="-302.1" opacity=".4"/>
+                </g>
+              </svg>
+              <div class="c"><b class="money">$3,126</b><small>a month</small></div>
+            </div>
+            <div class="legend">
+              <div><i></i><span>Housing</span><span>45%</span></div>
+              <div class="hi"><i></i><span>Food</span><span>22%</span></div>
+              <div><i></i><span>Lifestyle</span><span>13%</span></div>
+              <div><i></i><span>Debt</span><span>7%</span></div>
+              <div><i></i><span>Transport</span><span>5%</span></div>
+              <div><i></i><span>Other</span><span>8%</span></div>
+            </div>
+          </div>
+          <div class="bars" id="foodBars">
+            <div class="bar"><div class="t"><span>Groceries</span><b class="money">$310</b></div><div class="track"><div class="fill" style="width:100%"></div></div></div>
+            <div class="bar"><div class="t"><span>Restaurants &amp; coffee</span><b class="money">$222</b></div><div class="track"><div class="fill m" style="width:72%"></div></div></div>
+            <div class="bar"><div class="t"><span>Food delivery</span><b class="money">$142</b></div><div class="track"><div class="fill m" style="width:46%"></div></div></div>
+          </div>
+        </div>
+        <div class="afford"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></svg></span>Can I afford it?<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
+      </div>
+    </section>
+
+    <!-- ===== Luca chat (opened from the notification) ===== -->
+    <section class="view" id="chat" aria-label="Luca">
+      <div class="scroll" id="chatScroll">
+      <div class="chat-head">
+        <span class="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Home</span>
+      </div>
+      <div class="stack">
+        <div class="step" data-step="1">
+          <div class="who"><svg class="mark" width="26" height="25" viewBox="0 0 116 112" aria-hidden="true"></svg>Luca</div>
+          <div class="bubble">You're on pace to spend <b class="money">$52</b> more than you earn this month. Eating out and delivery are the reason.</div>
+        </div>
+
+        <div class="card ev step" data-step="2">
+          <h4>This month <span>Oct 1 – 24</span></h4>
+          <div class="inout">
+            <div class="bar"><div class="t"><span>Money in</span><b class="money">$3,074</b></div><div class="track"><div class="fill" style="width:98%"></div></div></div>
+            <div class="bar"><div class="t"><span>Money out (on pace)</span><b class="money">$3,126</b></div><div class="track"><div class="fill m" style="width:100%"></div></div></div>
+          </div>
+          <div class="bars">
+            <div class="bar"><div class="t"><span>Restaurants &amp; coffee <span class="rising">↑ 23%</span></span><b class="money">$222</b></div><div class="track"><div class="fill m" style="width:100%"></div></div></div>
+            <div class="bar"><div class="t"><span>Food delivery <span class="rising">↑ 31%</span></span><b class="money">$142</b></div><div class="track"><div class="fill m" style="width:64%"></div></div></div>
+          </div>
+          <div class="gap"><span>Short this month</span><b class="money">−$52</b></div>
+        </div>
+
+        <div class="card fix step" data-step="3" id="fix">
+          <div class="pillrow"><span class="tag">QUICK FIX</span><span style="font-size:13px;color:var(--muted)">Back to your usual</span></div>
+          <h3>Free up $74 a month</h3>
+          <ol>
+            <li><span>Cap restaurants &amp; coffee at $180</span><b class="money">+$42</b></li>
+            <li><span>Cap food delivery at $110</span><b class="money">+$32</b></li>
+          </ol>
+          <div class="ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Closes your $52 gap, $22 left over</div>
+          <div class="btns"><span class="yes" id="yesBtn">Yes</span><span>No</span><span>Later</span></div>
+          <div class="done"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.5 2.5 5-5"/></svg>Added to your plan</div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- Notification -->
+    <div class="banner" id="banner" role="status" aria-live="polite">
+      <div class="app"><svg width="26" height="25" viewBox="0 0 116 112" aria-hidden="true"><path d="M57 8 C80 8 98 26 98 49 C98 72 80 90 57 90 H36 L18 104 V49 C18 26 34 8 57 8 Z" fill="#fff"/><path d="M40 52 Q58 69 76 52" stroke="#1e3a8a" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="46" cy="33" r="8" fill="#f5b73b"/></svg></div>
+      <div class="txt">
+        <div class="meta"><b>ASK LUCA</b><span>now</span></div>
+        <h3>Your spending is ahead of your income</h3>
+        <p>You're <span class="money">$52</span> short this month. Eating out and delivery are why. Tap for a fix.</p>
+      </div>
+    </div>
+    <div class="tap" id="tap"></div>
+
+    <!-- Tab bar -->
+    <nav class="tabs" aria-label="Main">
+      <div class="tab on" id="tabHome"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</div>
+      <div class="tab"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span>Goals</div>
+      <div class="tab center" id="tabLuca"><span class="ic"><svg class="mark" width="40" height="39" viewBox="0 0 116 112" aria-hidden="true"></svg></span></div>
+      <div class="tab"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Add</div>
+      <div class="tab"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg></span>Pulse</div>
+    </nav>
+    <div class="home-ind"></div>
+  </div>
+</div>
+</div>
+
+<script>
+(function () {
+  // Luca's mark (speech bubble, smile, Marigold eye on the left) in the theme's brand colours.
+  const MARK = '<path d="M57 8 C80 8 98 26 98 49 C98 72 80 90 57 90 H36 L18 104 V49 C18 26 34 8 57 8 Z" fill="var(--brand)"/>'
+    + '<path d="M40 52 Q58 69 76 52" stroke="var(--on-brand)" stroke-width="8" stroke-linecap="round" fill="none"/>'
+    + '<circle cx="46" cy="33" r="8" fill="var(--marigold)"/>';
+  document.querySelectorAll('svg.mark').forEach(function (s) { s.innerHTML = MARK; });
+
+  const $ = function (id) { return document.getElementById(id); };
+  const timers = [];
+  const at = function (ms, fn) { timers.push(setTimeout(fn, ms)); };
+
+  function reset() {
+    timers.splice(0).forEach(clearTimeout);
+    $('home').classList.remove('away');
+    $('chat').classList.remove('in');
+    $('homeScroll').style.transform = '';
+    $('chatScroll').style.transform = '';
+    $('spendCard').classList.remove('focus');
+    $('banner').classList.remove('show', 'gone');
+    $('tap').classList.remove('go');
+    $('fix').classList.remove('accepted');
+    $('yesBtn').classList.remove('pressed');
+    $('tabHome').classList.add('on');
+    $('tabLuca').classList.remove('on');
+    document.querySelectorAll('.step').forEach(function (s) { s.classList.remove('on'); });
+  }
+
+  function tapOn(el) {
+    const screen = el.closest('.screen').getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const scale = screen.width / 366;   // the screen is 366px wide before the phone is scaled to fit
+    const tap = $('tap');
+    tap.style.left = ((r.left + r.width / 2 - screen.left) / scale) + 'px';
+    tap.style.top = ((r.top + r.height / 2 - screen.top) / scale) + 'px';
+    tap.classList.remove('go'); void tap.offsetWidth; tap.classList.add('go');
+  }
+
+  function play() {
+    reset();
+    // 1. Priya looks at where her money goes.
+    at(900, function () { $('homeScroll').style.transform = 'translateY(-280px)'; });
+    at(2600, function () { $('spendCard').classList.add('focus'); });
+    // 2. Luca notices and speaks up.
+    at(4200, function () { $('banner').classList.add('show'); });
+    // 3. She taps the notification.
+    at(7600, function () { tapOn($('banner')); });
+    at(8000, function () {
+      $('banner').classList.add('gone');
+      $('home').classList.add('away');
+      $('chat').classList.add('in');
+      $('tabHome').classList.remove('on');
+      $('tabLuca').classList.add('on');
+    });
+    // 4. The why, the evidence, the fix.
+    at(8700, function () { document.querySelector('[data-step="1"]').classList.add('on'); });
+    at(9700, function () { document.querySelector('[data-step="2"]').classList.add('on'); });
+    at(10900, function () { document.querySelector('[data-step="3"]').classList.add('on'); });
+    at(11600, function () { $('chatScroll').style.transform = 'translateY(-64px)'; });
+    // 5. One tap: Yes.
+    at(14200, function () { tapOn($('yesBtn')); $('yesBtn').classList.add('pressed'); });
+    at(14600, function () { $('fix').classList.add('accepted'); });
+  }
+
+  // Scale the phone to fit the window height (keeps the 390 × 844 design).
+  function fit() {
+    const phone = $('phone');
+    const stacked = window.innerWidth <= 860;
+    const room = window.innerHeight - 48 - (stacked ? document.querySelector('.controls').offsetHeight + 32 : 0);
+    const s = Math.min(1, room / 844, (window.innerWidth - 32) / 390);
+    phone.style.transform = 'scale(' + s + ')';
+    $('fit').style.width = (390 * s) + 'px';
+    $('fit').style.height = (844 * s) + 'px';
+  }
+
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('luca-mock-theme', t); } catch (e) { /* private mode: fine */ }
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('luca-mock-theme'); } catch (e) { saved = null; }
+  setTheme(saved === 'light' ? 'light' : 'dark');
+  document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-btn')); });
+  });
+  $('replay').addEventListener('click', play);
+  window.addEventListener('resize', fit);
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(play); else play();
+})();
+</script>
+</body>
+</html>
