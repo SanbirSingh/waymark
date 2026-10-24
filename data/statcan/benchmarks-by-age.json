@@ -1,0 +1,206 @@
+{
+  "fetchedAt": "2026-10-24T03:27:31.657Z",
+  "source": "Statistics Canada",
+  "tableId": "11-10-0016-01",
+  "refYear": 2023,
+  "ageBands": [
+    {
+      "ageBand": "Under 35 years",
+      "minAge": 15,
+      "maxAge": 34,
+      "medianNetWorth": 159100,
+      "medianAssets": 245200,
+      "medianDebts": 80000,
+      "pctWithDebt": 78.3,
+      "extra": {
+        "TFSA - median value (holders)": 10000,
+        "TFSA - % holding": 55.6,
+        "RRSP/RRIF/LIRA and other - median value (holders)": 15000,
+        "RRSP/RRIF/LIRA and other - % holding": 54.7,
+        "Employer pension plan - median value (holders)": 29700,
+        "Employer pension plan - % holding": 44.4,
+        "Deposits in financial institutions - median value (holders)": 6000,
+        "Deposits in financial institutions - % holding": 95.6,
+        "Principal residence - median value (holders)": 460000,
+        "Principal residence - % holding": 44.4,
+        "Mortgage on principal residence - median value (holders)": 225000,
+        "Mortgage on principal residence - % holding": 36.4,
+        "Line of credit - median value (holders)": 15000,
+        "Line of credit - % holding": 17,
+        "Credit card and installment debt - median value (holders)": 4000,
+        "Credit card and installment debt - % holding": 42.1,
+        "Student loans - median value (holders)": 15000,
+        "Student loans - % holding": 26.6,
+        "Vehicle loans - median value (holders)": 23000,
+        "Vehicle loans - % holding": 35.3
+      }
+    },
+    {
+      "ageBand": "35 to 44 years",
+      "minAge": 35,
+      "maxAge": 44,
+      "medianNetWorth": 409300,
+      "medianAssets": 645000,
+      "medianDebts": 190000,
+      "pctWithDebt": 84.1,
+      "extra": {
+        "TFSA - median value (holders)": 12000,
+        "TFSA - % holding": 52.8,
+        "RRSP/RRIF/LIRA and other - median value (holders)": 33000,
+        "RRSP/RRIF/LIRA and other - % holding": 64.6,
+        "Employer pension plan - median value (holders)": 94800,
+        "Employer pension plan - % holding": 53.5,
+        "Deposits in financial institutions - median value (holders)": 6800,
+        "Deposits in financial institutions - % holding": 93.4,
+        "Principal residence - median value (holders)": 550000,
+        "Principal residence - % holding": 63.3,
+        "Mortgage on principal residence - median value (holders)": 231000,
+        "Mortgage on principal residence - % holding": 55.9,
+        "Line of credit - median value (holders)": 19000,
+        "Line of credit - % holding": 22.3,
+        "Credit card and installment debt - median value (holders)": 5000,
+        "Credit card and installment debt - % holding": 44.8,
+        "Student loans - median value (holders)": 12000,
+        "Student loans - % holding": 14.9,
+        "Vehicle loans - median value (holders)": 21000,
+        "Vehicle loans - % holding": 34.7
+      }
+    },
+    {
+      "ageBand": "45 to 54 years",
+      "minAge": 45,
+      "maxAge": 54,
+      "medianNetWorth": 675800,
+      "medianAssets": 895200,
+      "medianDebts": 160800,
+      "pctWithDebt": 83.6,
+      "extra": {
+        "TFSA - median value (holders)": 15000,
+        "TFSA - % holding": 50.2,
+        "RRSP/RRIF/LIRA and other - median value (holders)": 72600,
+        "RRSP/RRIF/LIRA and other - % holding": 69.6,
+        "Employer pension plan - median value (holders)": 216800,
+        "Employer pension plan - % holding": 55.6,
+        "Deposits in financial institutions - median value (holders)": 6000,
+        "Deposits in financial institutions - % holding": 95.6,
+        "Principal residence - median value (holders)": 550000,
+        "Principal residence - % holding": 72.9,
+        "Mortgage on principal residence - median value (holders)": 200000,
+        "Mortgage on principal residence - % holding": 55.2,
+        "Line of credit - median value (holders)": 20000,
+        "Line of credit - % holding": 26.3,
+        "Credit card and installment debt - median value (holders)": 5500,
+        "Credit card and installment debt - % holding": 44.3,
+        "Student loans - median value (holders)": 12000,
+        "Student loans - % holding": 14.3,
+        "Vehicle loans - median value (holders)": 23500,
+        "Vehicle loans - % holding": 34.6
+      }
+    },
+    {
+      "ageBand": "55 to 64 years",
+      "minAge": 55,
+      "maxAge": 64,
+      "medianNetWorth": 873400,
+      "medianAssets": 1015000,
+      "medianDebts": 88000,
+      "pctWithDebt": 68.1,
+      "extra": {
+        "TFSA - median value (holders)": 39100,
+        "TFSA - % holding": 56.2,
+        "RRSP/RRIF/LIRA and other - median value (holders)": 120000,
+        "RRSP/RRIF/LIRA and other - % holding": 70,
+        "Employer pension plan - median value (holders)": 335500,
+        "Employer pension plan - % holding": 53.1,
+        "Deposits in financial institutions - median value (holders)": 9000,
+        "Deposits in financial institutions - % holding": 94.2,
+        "Principal residence - median value (holders)": 550000,
+        "Principal residence - % holding": 71.8,
+        "Mortgage on principal residence - median value (holders)": 160000,
+        "Mortgage on principal residence - % holding": 34.2,
+        "Line of credit - median value (holders)": 25000,
+        "Line of credit - % holding": 20.4,
+        "Credit card and installment debt - median value (holders)": 5000,
+        "Credit card and installment debt - % holding": 34.7,
+        "Student loans - median value (holders)": 13000,
+        "Student loans - % holding": 8.4,
+        "Vehicle loans - median value (holders)": 20000,
+        "Vehicle loans - % holding": 25.7
+      }
+    },
+    {
+      "ageBand": "65 years and older",
+      "minAge": 65,
+      "maxAge": 120,
+      "medianNetWorth": 738900,
+      "medianAssets": 767300,
+      "medianDebts": 28000,
+      "pctWithDebt": 44.2,
+      "extra": {
+        "TFSA - median value (holders)": 52100,
+        "TFSA - % holding": 57.7,
+        "RRSP/RRIF/LIRA and other - median value (holders)": 102200,
+        "RRSP/RRIF/LIRA and other - % holding": 64.7,
+        "Employer pension plan - median value (holders)": 231300,
+        "Employer pension plan - % holding": 53.1,
+        "Deposits in financial institutions - median value (holders)": 13000,
+        "Deposits in financial institutions - % holding": 94.7,
+        "Principal residence - median value (holders)": 500000,
+        "Principal residence - % holding": 70.3,
+        "Mortgage on principal residence - median value (holders)": 100000,
+        "Mortgage on principal residence - % holding": 14.3,
+        "Line of credit - median value (holders)": 21000,
+        "Line of credit - % holding": 12,
+        "Credit card and installment debt - median value (holders)": 3000,
+        "Credit card and installment debt - % holding": 22.1,
+        "Student loans - median value (holders)": 10000,
+        "Student loans - % holding": 1,
+        "Vehicle loans - median value (holders)": 15000,
+        "Vehicle loans - % holding": 13.1
+      }
+    }
+  ],
+  "income": {
+    "tableId": "11-10-0239-01",
+    "refYear": 2024,
+    "measure": "median total income (individuals, excluding zeros)",
+    "ageBands": [
+      {
+        "ageBand": "15 to 24 years",
+        "minAge": 15,
+        "maxAge": 24,
+        "value": 15700
+      },
+      {
+        "ageBand": "25 to 34 years",
+        "minAge": 25,
+        "maxAge": 34,
+        "value": 49600
+      },
+      {
+        "ageBand": "35 to 44 years",
+        "minAge": 35,
+        "maxAge": 44,
+        "value": 63800
+      },
+      {
+        "ageBand": "45 to 54 years",
+        "minAge": 45,
+        "maxAge": 54,
+        "value": 65800
+      },
+      {
+        "ageBand": "55 to 64 years",
+        "minAge": 55,
+        "maxAge": 64,
+        "value": 53300
+      },
+      {
+        "ageBand": "65 years and over",
+        "minAge": 65,
+        "maxAge": 120,
+        "value": 39200
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+node_modules
+dist
+data/app.db*
+data/uploads/*
+!data/uploads/.gitkeep
+.DS_Store
+data/backups
+.playwright-mcp

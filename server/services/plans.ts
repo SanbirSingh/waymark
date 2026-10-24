@@ -1,0 +1,461 @@
+// Goal plans: a short chat with Scout builds the plan (engine options, AI parses + frames), then tracking
+// (progress, habit-based prediction, monthly check-ins, final review). The engine decides every number.
+import type { AiText, StrategyView } from '../../shared/api.ts';
+import type { TrendSignal } from '../../shared/insights.ts';
+import type {
+  CloseGoalRequest, GoalPlanView, GoalSummary, PlanCheckIn, PlanConstraints, PlanDraftMessage, PlanDraftResponse, PlanGoalDraft,
+  PlanOption, PlanReview,
+} from '../../shared/plans.ts';
+import type { Features, Goal, Strategy, StrategyTemplateId } from '../../shared/types.ts';
+import {
+  checkInNote, fallbackPlanTurn, framePlanReply, parsePlanTurn, reviewNote, type AiProvider, type PlanTurn, type PlanTurnInput,
+} from '../ai/index.ts';
+import {
+  alreadySaved, computeFeatures, detectTrends, fullPlanMonths, goalProgress, monthlyCheckIn, planPhase, planReview, planSeries, planTarget,
+  predictPlan, strategyProgress, buildPlanOptions, CATEGORY_LABEL, formatCad,
+} from '../engine/index.ts';
+import type { PlanPhaseInfo } from '../engine/index.ts';
+import { addMonths, monthsBetween } from '../engine/dates.ts';
+import type { EngineInput } from '../engine/types.ts';
+import { monthYear } from '../engine/why.ts';
+import { HttpError } from '../errors.ts';
+import { nowIso } from '../lib.ts';
+import {
+  acceptPlan, changeGoal, createDraft, getDraft, getPlanGoal, getReview, goalStrategies, listCheckIns, listPlanGoals, saveCheckIns,
+  saveDraft, saveReview, type NewPlanStrategy, type PlanDraftRecord, type PlanGoalRecord, type StrategyDates,
+} from '../repo/plans.ts';
+import { ai, loadEngineInput, withinBudget } from './context.ts';
+import { checkNewMove, createMoveTx } from './moves.ts';
+
+/** Each AI step (parse, frame, note) gets its own budget; on timeout the deterministic path answers. */
+export const PLAN_BUDGET_MS = Number(process.env.WAYMARK_PLAN_BUDGET_MS ?? 12000);
+/** 13 months so trend signals have 12 full months (same as GET /trends). */
+const PLAN_HISTORY_MONTHS = 13;
+const HISTORY_MESSAGES = 8;
+const MAX_FOLLOW_UPS = 3;
+const DEFAULT_PLAN_MONTHS = 12;
+const MAX_PLAN_MONTHS = 36;
+const SAVINGS_ONE_TIME: readonly StrategyTemplateId[] = ['move_idle_cash'];
+
+interface PlanEnv {
+  input: EngineInput;
+  features: Features;
+  signals: TrendSignal[];
+}
+
+function planEnv(userId: string): PlanEnv {
+  const input = loadEngineInput(userId, PLAN_HISTORY_MONTHS);
+  const features = computeFeatures(input);
+  return { input, features, signals: detectTrends(input, features) };
+}
+
+function isComplete(goal: PlanGoalDraft): boolean {
+  return (goal.targetAmount !== null && goal.targetAmount > 0) || goal.kind === 'emergency_fund' || goal.kind === 'pay_off_debt';
+}
+
+/** The goal when Scout knows enough to build options (an amount, or a kind with a natural target). */
+function completeGoal(goal: PlanGoalDraft | null): PlanGoalDraft | null {
+  return goal && isComplete(goal) ? goal : null;
+}
+
+function message(role: PlanDraftMessage['role'], text: string): PlanDraftMessage {
+  return { role, text, createdAt: nowIso() };
+}
+
+// ---------------------------------------------------------------------------
+// Reply + follow-ups (deterministic; the AI may only reword the reply)
+// ---------------------------------------------------------------------------
+
+function recommendedOf(options: PlanOption[]): PlanOption | null {
+  return options.find((o) => o.recommended) ?? options[0] ?? null;
+}
+
+function optionLine(o: PlanOption, target: number | null): string {
+  const toward = target !== null ? `to ${formatCad(target)}` : 'there';
+  if (o.useSavings) {
+    const step = o.components[0]?.steps[0]?.title ?? `Move ${formatCad(o.useSavings.amount)}`;
+    return `You already have this beyond your safety cushion: ${step.charAt(0).toLowerCase()}${step.slice(1)} and it's covered.`;
+  }
+  const one = o.phaseOne;
+  if (one && !one.closesGap) {
+    return `${o.label} frees ${formatCad(one.freesPerMonth)}/mo, but your gap is ${formatCad(one.shortfall)}/mo, so nothing reaches the goal yet.`;
+  }
+  if (one && o.monthlyTotal > 0) {
+    const step1 = `Step 1: ${o.label} frees ${formatCad(one.freesPerMonth)}/mo to close your ${formatCad(one.shortfall)}/mo gap.`;
+    const finish = o.finishDate ? `, getting you ${toward} by ${monthYear(o.finishDate)}` : ', but it takes over 3 years';
+    return `${step1} Step 2: ${formatCad(o.monthlyTotal)}/mo goes toward it${finish}.`;
+  }
+  if (o.monthlyTotal <= 0) {
+    const freed = o.components.filter((c) => c.template === 'category_cap').reduce((s, c) => s + c.monthlyAmount, 0);
+    return `${o.label} frees ${formatCad(freed)}/mo, but spending would still be above income, so nothing reaches the goal yet.`;
+  }
+  if (!o.finishDate) return `${o.label} puts ${formatCad(o.monthlyTotal)}/mo toward it, but it takes over 3 years.`;
+  const late = o.meetsTargetDate === false ? " That's after your date, the closest that still fits." : '';
+  return `${o.label} gets you ${toward} by ${monthYear(o.finishDate)} at ${formatCad(o.monthlyTotal)}/mo.${late}`;
+}
+
+interface ReplyPlan {
+  fallback: string;
+  facts: Record<string, number | string | boolean>;
+}
+
+function replyPlan(goal: PlanGoalDraft | null, constraints: PlanConstraints, options: PlanOption[], turn: PlanTurn, accepted: PlanOption | null, target: number | null): ReplyPlan {
+  const facts: Record<string, number | string | boolean> = { intent: turn.intent, optionCount: options.length };
+  if (!goal) return { fallback: 'What are you saving or paying off for, and roughly how much?', facts: { ...facts, needs: 'goal and amount' } };
+  facts.goal = goal.label;
+  if (!isComplete(goal)) return { fallback: `How much do you want to set aside for ${goal.label.toLowerCase()}?`, facts: { ...facts, needs: 'amount' } };
+  if (target !== null) facts.target = target;
+  if (constraints.avoidCategories.length > 0) facts.leftAlone = constraints.avoidCategories.map((c) => CATEGORY_LABEL[c]).join(', ');
+  if (constraints.maxMonthly !== null) facts.maxMonthly = constraints.maxMonthly;
+  if (constraints.noCuts) facts.noCuts = true;
+  if (options.length === 0) {
+    return {
+      fallback: "Nothing is left over right now and there's no flexible spending to trim, so no plan fits yet.",
+      facts: { ...facts, noOptions: true },
+    };
+  }
+  const pick = accepted ?? recommendedOf(options);
+  if (!pick) return { fallback: 'Here are a few ways to get there.', facts };
+  const freed = pick.components.filter((c) => c.template === 'category_cap').reduce((sum, c) => sum + c.monthlyAmount, 0);
+  Object.assign(facts, {
+    option: pick.label, towardGoalPerMonth: pick.monthlyTotal,
+    finish: pick.finishDate ? monthYear(pick.finishDate) : pick.monthlyTotal > 0 ? 'over 3 years' : 'not while spending is above income',
+    meetsTargetDate: pick.meetsTargetDate ?? 'no date', fit: pick.fit.verdict, reachesGoal: pick.finishDate !== null,
+  });
+  if (freed > 0) facts.capsFreePerMonth = freed;
+  if (pick.useSavings) Object.assign(facts, { useSavings: true, moveAmount: pick.useSavings.amount });
+  Object.assign(facts, pick.phaseOne
+    ? { twoPhase: true, shortfall: pick.phaseOne.shortfall, freesPerMonth: pick.phaseOne.freesPerMonth, step2Monthly: pick.phaseOne.step2Monthly, phase: 'free_up' }
+    : { twoPhase: false, phase: 'saving' });
+  if (accepted) {
+    facts.started = true;
+    const line = optionLine(accepted, target).replace(`${accepted.label} gets you`, "You'll get").replace(`Step 1: ${accepted.label} frees`, 'Step 1 frees');
+    return { fallback: `Started ${accepted.label}. ${line}`, facts };
+  }
+  const avoided = constraints.avoidCategories[0];
+  const lead = turn.intent === 'adjust' && avoided ? `I left ${CATEGORY_LABEL[avoided]} alone. ` : '';
+  return { fallback: `${lead}${optionLine(pick, target)}`.replace(/\s+/g, ' ').trim(), facts };
+}
+
+function followUpsFor(goal: PlanGoalDraft | null, constraints: PlanConstraints, options: PlanOption[]): string[] {
+  if (!goal) return ['Save $1,000 for emergencies', 'Pay off my credit card', 'Save $3,000 for a trip'];
+  if (!isComplete(goal)) return ['About $1,000', 'About $3,000', 'About $5,000'];
+  if (options.length === 0) return ['I can cut a little', 'Change the goal'];
+  const rec = recommendedOf(options);
+  const out: string[] = [];
+  if (rec) out.push(`Let's do ${rec.label}`);
+  const capped = options.flatMap((o) => o.components).find((c) => c.category !== null && !constraints.avoidCategories.includes(c.category));
+  if (capped?.category) out.push(`I don't want to cut ${CATEGORY_LABEL[capped.category]}`);
+  const index = rec ? options.indexOf(rec) : -1;
+  if (index > 0) out.push('Make it slower');
+  else if (index >= 0 && index < options.length - 1) out.push('Make it faster');
+  if (constraints.maxMonthly === null && rec && rec.monthlyTotal >= 50) out.push(`No more than ${formatCad(Math.floor((rec.monthlyTotal * 0.7) / 10) * 10)} a month`);
+  return out.slice(0, MAX_FOLLOW_UPS);
+}
+
+// ---------------------------------------------------------------------------
+// Draft turn
+// ---------------------------------------------------------------------------
+
+function draftFor(userId: string, draftId: string | null): PlanDraftRecord {
+  if (!draftId) return createDraft(userId);
+  const draft = getDraft(userId, draftId);
+  if (!draft) throw new HttpError(404, 'Plan draft not found');
+  if (draft.status !== 'open') throw new HttpError(409, 'This plan was already started');
+  return draft;
+}
+
+function pickOption(options: PlanOption[], label: PlanOption['label'] | null): PlanOption | null {
+  return (label ? options.find((o) => o.label === label) : null) ?? recommendedOf(options);
+}
+
+export async function draftTurn(userId: string, text: string, draftId: string | null, provider: AiProvider = ai): Promise<PlanDraftResponse> {
+  const env = planEnv(userId);
+  const draft = draftFor(userId, draftId);
+  const userMessage = message('user', text.trim());
+  const turnInput: Omit<PlanTurnInput, 'signal'> = {
+    message: userMessage.text,
+    history: draft.messages.slice(-HISTORY_MESSAGES).map((m) => ({ role: m.role, text: m.text })),
+    current: { goal: draft.goal, constraints: draft.constraints },
+    today: env.input.today,
+    monthlyTakeHome: env.input.profile.monthlyTakeHome,
+  };
+  const turn = await withinBudget<PlanTurn>(
+    (signal) => parsePlanTurn(provider, { ...turnInput, signal }), fallbackPlanTurn(turnInput), PLAN_BUDGET_MS,
+  );
+  const goal = turn.goal;
+  const constraints = turn.constraints;
+  const pace = turn.intent === 'adjust' ? turn.pace : null;
+  const ready = completeGoal(goal);
+  const options = ready ? buildPlanOptions(ready, constraints, env.input, env.features, env.signals, env.input.today, pace) : [];
+  const target = ready ? planTarget(ready, env.input, env.features) : null;
+  const accepted = turn.intent === 'accept' && ready ? pickOption(options, turn.acceptLabel) : null;
+
+  const plan = replyPlan(goal, constraints, options, turn, accepted, target);
+  const reply = await withinBudget<AiText>(
+    (signal) => framePlanReply(provider, { nudgeStyle: env.input.profile.nudgeStyle, facts: plan.facts, fallback: plan.fallback, signal }),
+    { text: plan.fallback, source: 'fallback' }, PLAN_BUDGET_MS,
+  );
+  const messages = [...draft.messages, userMessage, message('scout', reply.text)];
+  saveDraft(draft.id, { goal, constraints, options, messages });
+  const acceptedGoal = accepted && ready
+    ? acceptOption(userId, { ...draft, goal, constraints, options, messages }, accepted, env)
+    : null;
+  return {
+    draftId: draft.id, goal, constraints, options, reply,
+    acceptedGoalId: acceptedGoal?.id ?? null,
+    followUps: accepted ? ['Show my plan'] : followUpsFor(goal, constraints, options),
+    messages,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Accept
+// ---------------------------------------------------------------------------
+
+function planMonths(option: PlanOption, targetDate: string | null, today: string): number {
+  const end = option.finishDate ?? targetDate;
+  const months = end ? Math.ceil(monthsBetween(today, end) - 1e-9) : DEFAULT_PLAN_MONTHS;
+  return Math.min(MAX_PLAN_MONTHS, Math.max(1, months));
+}
+
+function strategiesFor(option: PlanOption, remaining: number | null, months: number, today: string): NewPlanStrategy[] {
+  return option.components.map((c) => {
+    const oneTime = SAVINGS_ONE_TIME.includes(c.template);
+    const isCap = c.template === 'category_cap';
+    const savingsTarget = c.template === 'debt_avalanche' || isCap ? null
+      : Math.min(remaining ?? Number.POSITIVE_INFINITY, oneTime ? c.monthlyAmount : c.monthlyAmount * months);
+    return {
+      source: 'intent', template: c.template, title: c.title, category: c.category,
+      monthlyAmount: isCap ? (c.capAmount ?? c.monthlyAmount) : c.monthlyAmount,
+      targetAmount: savingsTarget !== null && Number.isFinite(savingsTarget) ? savingsTarget : null,
+      startDate: today, endDate: addMonths(today, oneTime ? 1 : months), status: 'active', closeReason: null, pulseId: null,
+    };
+  });
+}
+
+function acceptOption(userId: string, draft: PlanDraftRecord, option: PlanOption, env: PlanEnv): Goal {
+  const goal = completeGoal(draft.goal);
+  if (!goal) throw new HttpError(409, 'The goal needs an amount first');
+  const today = env.input.today;
+  const target = planTarget(goal, env.input, env.features);
+  const startAmount = alreadySaved(goal.kind, env.input, env.features);
+  const targetDate = draft.constraints.targetDate ?? goal.targetDate;
+  const months = planMonths(option, targetDate, today);
+  const remaining = target !== null ? Math.max(0, target - startAmount) : null;
+  // "Use savings now": a PLANNED one-time move (validated first), written in the same DB transaction.
+  // The goal completes when the move is marked done (planTracking counts linked done moves).
+  const useSavings = option.useSavings;
+  if (useSavings) checkNewMove(userId, useSavings);
+  const created = acceptPlan(userId, draft.id, {
+    kind: goal.kind, label: goal.label, targetAmount: target, targetDate,
+    sourceText: draft.messages.find((m) => m.role === 'user')?.text ?? null, startAmount, planMonthly: option.monthlyTotal,
+  }, strategiesFor(option, remaining, months, today), {
+    optionId: option.id, label: option.label, monthlyTotal: option.monthlyTotal, templates: option.components.map((c) => c.template),
+  }, useSavings ? (tx, strategies) => {
+    createMoveTx(tx, userId, {
+      fromAccountId: useSavings.fromAccountId, toAccountId: useSavings.toAccountId, amount: useSavings.amount, date: today,
+      repeat: null, source: 'plan', suggestionId: null,
+      strategyId: strategies.find((s) => s.template === 'move_idle_cash')?.id ?? null, note: goal.label,
+    }, env.input.accounts);
+  } : null);
+  return created.goal;
+}
+
+export async function acceptDraft(userId: string, draftId: string, optionId: string, provider: AiProvider = ai): Promise<GoalPlanView> {
+  const draft = getDraft(userId, draftId);
+  if (!draft) throw new HttpError(404, 'Plan draft not found');
+  if (draft.status === 'accepted' && draft.goalId) return goalPlan(userId, draft.goalId, provider); // idempotent
+  if (draft.status !== 'open') throw new HttpError(409, 'This plan draft is closed');
+  const option = draft.options.find((o) => o.id === optionId);
+  if (!option) throw new HttpError(404, 'Option not found');
+  const goal = acceptOption(userId, draft, option, planEnv(userId));
+  return goalPlan(userId, goal.id, provider);
+}
+
+// ---------------------------------------------------------------------------
+// Tracking view
+// ---------------------------------------------------------------------------
+
+function requireGoal(userId: string, goalId: string): PlanGoalRecord {
+  const record = getPlanGoal(userId, goalId);
+  if (!record) throw new HttpError(404, 'Goal not found');
+  return record;
+}
+
+function factsFromWhy(c: { why: PlanCheckIn['why'] }, extra: Record<string, number | string | boolean>): Record<string, number | string | boolean> {
+  const facts: Record<string, number | string | boolean> = { ...extra, because: c.why.because };
+  for (const row of [...c.why.now, ...c.why.expected]) facts[row.label] = row.value;
+  return facts;
+}
+
+/**
+ * Deterministic check-in note: the month's number + ONE next step. Never repeats why.because (the UI
+ * shows that line right above the note).
+ */
+export function fallbackCheckInNote(c: PlanCheckIn): string {
+  const first = c.why.now[0];
+  const plan = c.why.now.find((r) => r.label === 'Plan');
+  const gapStart = c.why.now.find((r) => r.label === 'Gap at start');
+  if (first && gapStart) {
+    // Step 1 (free up) check-in: about the gap and the caps, not goal savings.
+    const closed = first.value === 'Closed';
+    const lead = closed ? `${first.label}: closed.` : `${first.label}: ${first.value}, from ${gapStart.value} at the start.`;
+    const next = closed ? 'Next: start the Step 2 transfer.'
+      : c.suggestAdjust ? 'A slightly lower cap could close the gap sooner.' : 'Keep the caps going next month.';
+    return `${lead} ${next}`;
+  }
+  const lead = first && plan ? `${first.label}: ${first.value} against ${plan.value} planned.` : first ? `${first.label}: ${first.value}.` : 'This month is in.';
+  const next = c.suggestAdjust ? 'A smaller monthly amount or a later date could fit better.'
+    : c.status === 'behind' ? 'A small top-up next month would catch up.'
+      : c.status === 'ahead' ? 'Keep the same amount going next month.' : 'Same again next month keeps you on track.';
+  return `${lead} ${next}`;
+}
+
+const REVIEW_NEXT: Record<PlanReview['outcome'], string> = {
+  reached: 'Next: point the same monthly amount at your next goal.',
+  reached_late: 'Next: point the same monthly amount at your next goal.',
+  missed: 'Next: extend the date or aim for a smaller amount.',
+  stopped: 'Next: restart it when the timing feels right.',
+};
+
+/** Deterministic review note: outcome + biggest contributor + one next step. Never repeats why.because. */
+export function fallbackReviewNote(r: PlanReview): string {
+  const months = `${r.months} month${r.months === 1 ? '' : 's'}`;
+  const head = r.outcome === 'reached' || r.outcome === 'reached_late'
+    ? `You reached ${formatCad(r.target ?? r.finalAmount)} in ${months}.`
+    : `You put ${formatCad(r.finalAmount)} toward this over ${months}.`;
+  const top = [...r.contributions].sort((a, b) => b.amount - a.amount)[0];
+  const lead = top && top.amount > 0 ? ` Biggest share: ${top.title} (${formatCad(top.amount)}).` : '';
+  return `${head}${lead} ${REVIEW_NEXT[r.outcome]}`;
+}
+
+/** Check-ins for every full month since the plan (re)started that isn't stored yet; ≤ 1 new AI note per request. */
+async function syncCheckIns(
+  record: PlanGoalRecord, strategies: Strategy[], env: PlanEnv, startPlan: string, phase: PlanPhaseInfo, provider: AiProvider,
+): Promise<PlanCheckIn[]> {
+  const goal = record.goal;
+  const existing = listCheckIns(goal.id);
+  if (goal.status !== 'active') return existing;
+  const have = new Set(existing.map((c) => c.month));
+  const missing = fullPlanMonths(startPlan, env.input.today).filter((m) => !have.has(m));
+  if (missing.length === 0) return existing;
+  const built = missing.map((month) => monthlyCheckIn(goal, strategies, month, env.input, env.features, env.signals, record.basis));
+  const newest = built[built.length - 1] as PlanCheckIn;
+  const withNotes: PlanCheckIn[] = built.map((c) => ({ ...c, note: { text: fallbackCheckInNote(c), source: 'fallback' as const } }));
+  const fallback = fallbackCheckInNote(newest);
+  const note = await withinBudget<AiText>(
+    (signal) => checkInNote(provider, {
+      nudgeStyle: env.input.profile.nudgeStyle,
+      facts: factsFromWhy(newest, { month: monthYear(`${newest.month}-01`), status: newest.status, suggestAdjust: newest.suggestAdjust, ...phase.facts }),
+      fallback, signal,
+    }),
+    { text: fallback, source: 'fallback' }, PLAN_BUDGET_MS,
+  );
+  withNotes[withNotes.length - 1] = { ...newest, note };
+  saveCheckIns(goal.id, withNotes);
+  return listCheckIns(goal.id);
+}
+
+async function reviewFor(record: PlanGoalRecord, strategies: Strategy[], env: PlanEnv, provider: AiProvider): Promise<PlanReview | null> {
+  const stored = getReview(record.goal.id);
+  if (stored) return stored;
+  const review = planReview(record.goal, strategies, env.input, env.features, env.input.today, record.basis);
+  if (!review) return null;
+  const fallback = fallbackReviewNote(review);
+  const note = await withinBudget<AiText>(
+    (signal) => reviewNote(provider, {
+      nudgeStyle: env.input.profile.nudgeStyle,
+      facts: factsFromWhy(review, { outcome: review.outcome, finalAmount: review.finalAmount, months: review.months }),
+      fallback, signal,
+    }),
+    { text: fallback, source: 'fallback' }, PLAN_BUDGET_MS,
+  );
+  const withNote = { ...review, note };
+  saveReview(record.goal.id, withNote);
+  return getReview(record.goal.id) ?? withNote;
+}
+
+function strategyViews(strategies: Strategy[], env: PlanEnv): StrategyView[] {
+  return strategies.map((strategy) => ({ strategy, progress: strategyProgress(strategy, env.input, env.features) }));
+}
+
+export async function goalPlan(userId: string, goalId: string, provider: AiProvider = ai): Promise<GoalPlanView> {
+  const env = planEnv(userId);
+  const record = requireGoal(userId, goalId);
+  const strategies = goalStrategies(goalId);
+  const { goal, basis } = record;
+  const today = env.input.today;
+  const progress = goalProgress(goal, strategies, env.input, env.features, basis);
+  const phase = planPhase(goal, strategies, env.input, env.features, basis);
+  const checkIns = await syncCheckIns(record, strategies, env, progress.planStart, phase, provider);
+  const review = await reviewFor(record, strategies, env, provider);
+  return {
+    goal,
+    phase: phase.phase,
+    phaseOne: phase.phaseOne,
+    strategies: strategyViews(strategies, env),
+    current: progress.current,
+    target: progress.target,
+    pct: progress.pct,
+    status: progress.status,
+    prediction: predictPlan(goal, strategies, env.input, env.features, env.signals, today, basis),
+    series: planSeries(goal, strategies, env.input, env.features, today, basis),
+    checkIns,
+    review,
+  };
+}
+
+export function listGoals(userId: string): GoalSummary[] {
+  const env = planEnv(userId);
+  return listPlanGoals(userId).map(({ goal, basis }) => {
+    const strategies = goalStrategies(goal.id);
+    const progress = goalProgress(goal, strategies, env.input, env.features, basis);
+    const prediction = predictPlan(goal, strategies, env.input, env.features, env.signals, env.input.today, basis);
+    return {
+      goal, current: progress.current, target: progress.target, pct: progress.pct, status: progress.status,
+      likelyDate: prediction.likelyDate,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Close / extend / restart
+// ---------------------------------------------------------------------------
+
+function later(a: string, b: string): string {
+  return a > b ? a : b;
+}
+
+function redate(strategies: Strategy[], today: string, action: 'extend' | 'restart', months: number): StrategyDates[] {
+  return strategies.filter((s) => s.status !== 'abandoned').map((s) => {
+    if (action === 'extend') return { id: s.id, startDate: s.startDate, endDate: addMonths(later(s.endDate, today), months) };
+    const duration = Math.max(1, Math.round(monthsBetween(s.startDate, s.endDate)));
+    return { id: s.id, startDate: today, endDate: addMonths(today, duration) };
+  });
+}
+
+export async function closeGoal(userId: string, goalId: string, req: CloseGoalRequest, provider: AiProvider = ai): Promise<GoalPlanView> {
+  const record = requireGoal(userId, goalId);
+  const goal = record.goal;
+  const today = loadEngineInput(userId).today;
+  const strategies = goalStrategies(goalId);
+  if (req.action === 'close') {
+    if (goal.status !== 'active') throw new HttpError(409, 'This goal is already closed');
+    changeGoal(userId, goalId, { action: 'close' }, {});
+    return goalPlan(userId, goalId, provider);
+  }
+  const otherActive = listPlanGoals(userId).some((g) => g.goal.id !== goalId && g.goal.status === 'active');
+  if (goal.status !== 'active' && otherActive) throw new HttpError(409, 'Another goal is active; close it first');
+  const months = req.months ?? 1;
+  if (req.action === 'extend') {
+    const targetDate = goal.targetDate ? addMonths(later(goal.targetDate, today), months) : null;
+    changeGoal(userId, goalId, { action: 'extend', targetDate, strategies: redate(strategies, today, 'extend', months) }, { months });
+  } else {
+    const dates = redate(strategies, today, 'restart', months);
+    const longest = dates.reduce((end, s) => later(end, s.endDate), today);
+    const targetDate = goal.targetDate && goal.targetDate < today ? longest : goal.targetDate;
+    changeGoal(userId, goalId, { action: 'restart', targetDate, strategies: dates }, {});
+  }
+  return goalPlan(userId, goalId, provider);
+}

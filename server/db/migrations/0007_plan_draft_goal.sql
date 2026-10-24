@@ -1,0 +1,1 @@
+ALTER TABLE `plan_drafts` ADD `goal_id` text REFERENCES goals(id);

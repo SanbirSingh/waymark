@@ -1,0 +1,1 @@
+ALTER TABLE `goals` ADD `start_amount` real;

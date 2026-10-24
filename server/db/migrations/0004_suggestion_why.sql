@@ -1,0 +1,1 @@
+ALTER TABLE `suggestions` ADD `why` text DEFAULT '{"now":[],"expected":[],"because":""}' NOT NULL;

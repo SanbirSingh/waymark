@@ -1,0 +1,162 @@
+/*
+ * Waymark design tokens v3 (Tailwind CSS v4): soft grey canvas, white floating cards, one dark hero card.
+ * Main CSS: @import "tailwindcss"; @import "./styles/tokens.css";
+ *
+ * FONT: Plus Jakarta Sans, loaded from web/index.html (verified to ship the `tnum` OpenType feature).
+ * Dark mode: semantic utilities read --c-* variables, which flip under `.dark` on <html> AND under the OS
+ * preference unless <html class="light"> forces light. `dark:` variants are not needed.
+ * Colour carries meaning only: positive / caution / negative. Everything else is black, white and grey.
+ * Contrast ratios are listed in docs/design-system.md.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+  --radius-pill: 9999px;
+
+  --shadow-pop: 0 12px 36px rgb(10 10 20 / 0.22);
+  --ease-calm: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --animate-rise: rise 260ms var(--ease-calm) both;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes shimmer { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+}
+
+/* ---------- Light (default) ---------- */
+:root {
+  color-scheme: light;
+  --c-surface: #f2f2f4;        /* page canvas */
+  --c-card: #ffffff;           /* floating cards, inputs */
+  --c-sunken: #f3f3f5;         /* icon circles, tracks inside cards */
+  --c-ink: #0b0b0c;
+  --c-muted: #5f6064;
+  --c-border: #e6e6ea;         /* hairlines inside cards (decorative) */
+  --c-border-strong: #8a8a90;  /* control outlines, >= 3:1 */
+
+  --c-brand: #0b0b0c;          /* primary pill fill */
+  --c-on-brand: #ffffff;
+
+  --c-positive: #0f7b3f;
+  --c-caution: #8f5a00;
+  --c-negative: #c0302b;
+
+  --c-bar-1: #0b0b0c;
+  --c-bar-2: #8a8a90;
+  --c-bar-3: #d9d9de;
+  --c-skeleton: #e6e6ea;
+
+  /* Dark hero card (same in both modes) */
+  --c-hero: #121214;
+  --c-on-hero: #ffffff;
+  --c-hero-muted: #b4b4bc;
+  --c-hero-track: rgb(255 255 255 / 0.16);
+  --c-hero-positive: #4cc77a;
+  --c-hero-caution: #edb23e;
+  --c-hero-negative: #ff7a70;
+
+  --shadow-soft: 0 10px 32px rgb(20 20 40 / 0.07), 0 1px 2px rgb(20 20 40 / 0.04);
+}
+
+/* ---------- Dark ---------- */
+:root.dark {
+  color-scheme: dark;
+  --c-surface: #0a0a0b;  --c-card: #161618;  --c-sunken: #202024;
+  --c-ink: #f5f5f7;      --c-muted: #a0a0a8;
+  --c-border: #2a2a2f;   --c-border-strong: #74747c;
+  --c-brand: #f5f5f7;    --c-on-brand: #0a0a0b;
+  --c-positive: #4cc77a; --c-caution: #edb23e; --c-negative: #ff7a70;
+  --c-bar-1: #f5f5f7;    --c-bar-2: #74747c;    --c-bar-3: #3a3a40;  --c-skeleton: #26262b;
+  --c-hero: #1c1c20;
+  --shadow-soft: 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not(.dark) {
+    color-scheme: dark;
+    --c-surface: #0a0a0b;  --c-card: #161618;  --c-sunken: #202024;
+    --c-ink: #f5f5f7;      --c-muted: #a0a0a8;
+    --c-border: #2a2a2f;   --c-border-strong: #74747c;
+    --c-brand: #f5f5f7;    --c-on-brand: #0a0a0b;
+    --c-positive: #4cc77a; --c-caution: #edb23e; --c-negative: #ff7a70;
+    --c-bar-1: #f5f5f7;    --c-bar-2: #74747c;    --c-bar-3: #3a3a40;  --c-skeleton: #26262b;
+    --c-hero: #1c1c20;
+    --shadow-soft: 0 0 0 1px rgb(255 255 255 / 0.05);
+  }
+}
+
+@theme inline {
+  --color-surface: var(--c-surface);
+  --color-card: var(--c-card);
+  --color-sunken: var(--c-sunken);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-border: var(--c-border);
+  --color-border-strong: var(--c-border-strong);
+  --color-brand: var(--c-brand);
+  --color-on-brand: var(--c-on-brand);
+  --color-positive: var(--c-positive);
+  --color-caution: var(--c-caution);
+  --color-negative: var(--c-negative);
+  --color-bar-1: var(--c-bar-1);
+  --color-bar-2: var(--c-bar-2);
+  --color-bar-3: var(--c-bar-3);
+  --color-hero: var(--c-hero);
+  --color-on-hero: var(--c-on-hero);
+  --color-hero-muted: var(--c-hero-muted);
+  --color-hero-track: var(--c-hero-track);
+  --color-hero-positive: var(--c-hero-positive);
+  --color-hero-caution: var(--c-hero-caution);
+  --color-hero-negative: var(--c-hero-negative);
+}
+
+@layer base {
+  html { background: var(--c-surface); color: var(--c-ink); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
+  body { background: var(--c-surface); color: var(--c-ink); -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; border-radius: var(--radius-sm); }
+  ::selection { background: var(--c-border); }
+}
+
+/* Money and any figure that must align: tabular numerals. */
+@utility money {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+@utility shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+/* The one dark card: near-black with a gentle grey radial highlight and a faint dot grid. */
+@utility hero-surface {
+  color: var(--c-on-hero);
+  background-color: var(--c-hero);
+  background-image:
+    radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1.2px),
+    radial-gradient(120% 90% at 88% 0%, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0.04) 42%, transparent 70%);
+  background-size: 14px 14px, 100% 100%;
+}
+
+@utility skeleton {
+  background: var(--c-skeleton);
+  border-radius: var(--radius-md);
+  animation: var(--animate-shimmer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

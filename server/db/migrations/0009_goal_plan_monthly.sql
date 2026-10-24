@@ -1,0 +1,1 @@
+ALTER TABLE `goals` ADD `plan_monthly` real;

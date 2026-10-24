@@ -1,0 +1,90 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1792812357508,
+      "tag": "0000_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1792812577805,
+      "tag": "0001_constraints_and_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792816450406,
+      "tag": "0002_links_rules_time_pulse",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1792817225491,
+      "tag": "0003_scout_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1792818320694,
+      "tag": "0004_suggestion_why",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1792818615510,
+      "tag": "0005_goal_plans_trends",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1792819357895,
+      "tag": "0006_goal_start_amount",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1792819524868,
+      "tag": "0007_plan_draft_goal",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1792819540134,
+      "tag": "0008_plan_draft_goal_set_null",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1792820282624,
+      "tag": "0009_goal_plan_monthly",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1792821019488,
+      "tag": "0010_recurring_moves_home_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1792848188979,
+      "tag": "0011_pulse_conditions_tags",
+      "breakpoints": true
+    }
+  ]
+}

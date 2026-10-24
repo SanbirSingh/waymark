@@ -1,0 +1,1077 @@
+{
+  "fetchedAt": "2026-10-24T03:27:31.657Z",
+  "indicators": [
+    {
+      "key": "cpi_all",
+      "label": "CPI all-items, Canada",
+      "source": "Statistics Canada",
+      "tableId": "18-10-0004-01",
+      "vectorId": "v41690973",
+      "unit": "index (2002=100)",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2024-09-01",
+          "value": 161.1
+        },
+        {
+          "refPeriod": "2024-10-01",
+          "value": 161.8
+        },
+        {
+          "refPeriod": "2024-11-01",
+          "value": 161.8
+        },
+        {
+          "refPeriod": "2024-12-01",
+          "value": 161.2
+        },
+        {
+          "refPeriod": "2025-01-01",
+          "value": 161.3
+        },
+        {
+          "refPeriod": "2025-02-01",
+          "value": 163
+        },
+        {
+          "refPeriod": "2025-03-01",
+          "value": 163.5
+        },
+        {
+          "refPeriod": "2025-04-01",
+          "value": 163.4
+        },
+        {
+          "refPeriod": "2025-05-01",
+          "value": 164.3
+        },
+        {
+          "refPeriod": "2025-06-01",
+          "value": 164.4
+        },
+        {
+          "refPeriod": "2025-07-01",
+          "value": 164.9
+        },
+        {
+          "refPeriod": "2025-08-01",
+          "value": 164.8
+        },
+        {
+          "refPeriod": "2025-09-01",
+          "value": 164.9
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 165.3
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 165.4
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 165
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 165
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 165.9
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 167.4
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 168
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 169.6
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 169
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 169.9
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 169.8
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 170
+        }
+      ]
+    },
+    {
+      "key": "cpi_food_stores",
+      "label": "CPI food purchased from stores, Canada",
+      "source": "Statistics Canada",
+      "tableId": "18-10-0004-01",
+      "vectorId": "v41690975",
+      "unit": "index (2002=100)",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2024-09-01",
+          "value": 187.5
+        },
+        {
+          "refPeriod": "2024-10-01",
+          "value": 187.4
+        },
+        {
+          "refPeriod": "2024-11-01",
+          "value": 188.6
+        },
+        {
+          "refPeriod": "2024-12-01",
+          "value": 188
+        },
+        {
+          "refPeriod": "2025-01-01",
+          "value": 189.5
+        },
+        {
+          "refPeriod": "2025-02-01",
+          "value": 190.8
+        },
+        {
+          "refPeriod": "2025-03-01",
+          "value": 191
+        },
+        {
+          "refPeriod": "2025-04-01",
+          "value": 191.6
+        },
+        {
+          "refPeriod": "2025-05-01",
+          "value": 192.7
+        },
+        {
+          "refPeriod": "2025-06-01",
+          "value": 192.8
+        },
+        {
+          "refPeriod": "2025-07-01",
+          "value": 194.4
+        },
+        {
+          "refPeriod": "2025-08-01",
+          "value": 194.2
+        },
+        {
+          "refPeriod": "2025-09-01",
+          "value": 195
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 193.8
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 197.4
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 197.4
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 198.6
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 198.6
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 199.4
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 198.9
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 200.9
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 200.3
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 200.5
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 199.6
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 198.3
+        }
+      ]
+    },
+    {
+      "key": "cpi_restaurants",
+      "label": "CPI food purchased from restaurants, Canada",
+      "source": "Statistics Canada",
+      "tableId": "18-10-0004-01",
+      "vectorId": "v41691046",
+      "unit": "index (2002=100)",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2024-09-01",
+          "value": 196
+        },
+        {
+          "refPeriod": "2024-10-01",
+          "value": 196.6
+        },
+        {
+          "refPeriod": "2024-11-01",
+          "value": 197.1
+        },
+        {
+          "refPeriod": "2024-12-01",
+          "value": 188.3
+        },
+        {
+          "refPeriod": "2025-01-01",
+          "value": 182.5
+        },
+        {
+          "refPeriod": "2025-02-01",
+          "value": 190.4
+        },
+        {
+          "refPeriod": "2025-03-01",
+          "value": 199.3
+        },
+        {
+          "refPeriod": "2025-04-01",
+          "value": 200.1
+        },
+        {
+          "refPeriod": "2025-05-01",
+          "value": 200.6
+        },
+        {
+          "refPeriod": "2025-06-01",
+          "value": 201.2
+        },
+        {
+          "refPeriod": "2025-07-01",
+          "value": 201.6
+        },
+        {
+          "refPeriod": "2025-08-01",
+          "value": 201.9
+        },
+        {
+          "refPeriod": "2025-09-01",
+          "value": 202.4
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 202.9
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 203.7
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 204.3
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 204.9
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 205.2
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 205.6
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 206.2
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 206.9
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 206.7
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 207.5
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 208.1
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 208.6
+        }
+      ]
+    },
+    {
+      "key": "cpi_shelter",
+      "label": "CPI shelter, Canada",
+      "source": "Statistics Canada",
+      "tableId": "18-10-0004-01",
+      "vectorId": "v41691050",
+      "unit": "index (2002=100)",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2024-09-01",
+          "value": 183.5
+        },
+        {
+          "refPeriod": "2024-10-01",
+          "value": 184.8
+        },
+        {
+          "refPeriod": "2024-11-01",
+          "value": 185.3
+        },
+        {
+          "refPeriod": "2024-12-01",
+          "value": 185.8
+        },
+        {
+          "refPeriod": "2025-01-01",
+          "value": 186.4
+        },
+        {
+          "refPeriod": "2025-02-01",
+          "value": 186.7
+        },
+        {
+          "refPeriod": "2025-03-01",
+          "value": 187
+        },
+        {
+          "refPeriod": "2025-04-01",
+          "value": 186.9
+        },
+        {
+          "refPeriod": "2025-05-01",
+          "value": 186.9
+        },
+        {
+          "refPeriod": "2025-06-01",
+          "value": 187.3
+        },
+        {
+          "refPeriod": "2025-07-01",
+          "value": 187.9
+        },
+        {
+          "refPeriod": "2025-08-01",
+          "value": 188
+        },
+        {
+          "refPeriod": "2025-09-01",
+          "value": 188.2
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 189.4
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 189.6
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 189.7
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 189.6
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 189.5
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 190.1
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 190.2
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 190.1
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 190.2
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 190.3
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 190.9
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 191.5
+        }
+      ]
+    },
+    {
+      "key": "cpi_rent",
+      "label": "CPI rent, Canada",
+      "source": "Statistics Canada",
+      "tableId": "18-10-0004-01",
+      "vectorId": "v41691052",
+      "unit": "index (2002=100)",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2024-09-01",
+          "value": 157
+        },
+        {
+          "refPeriod": "2024-10-01",
+          "value": 157.9
+        },
+        {
+          "refPeriod": "2024-11-01",
+          "value": 159
+        },
+        {
+          "refPeriod": "2024-12-01",
+          "value": 159.4
+        },
+        {
+          "refPeriod": "2025-01-01",
+          "value": 159.3
+        },
+        {
+          "refPeriod": "2025-02-01",
+          "value": 159.8
+        },
+        {
+          "refPeriod": "2025-03-01",
+          "value": 160.1
+        },
+        {
+          "refPeriod": "2025-04-01",
+          "value": 161.2
+        },
+        {
+          "refPeriod": "2025-05-01",
+          "value": 161.5
+        },
+        {
+          "refPeriod": "2025-06-01",
+          "value": 162.1
+        },
+        {
+          "refPeriod": "2025-07-01",
+          "value": 163
+        },
+        {
+          "refPeriod": "2025-08-01",
+          "value": 163.7
+        },
+        {
+          "refPeriod": "2025-09-01",
+          "value": 164.5
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 166.1
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 166.4
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 167.2
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 166.2
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 166
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 166.9
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 167
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 167.2
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 167.8
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 167
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 168.3
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 169.1
+        }
+      ]
+    },
+    {
+      "key": "cpi_gasoline",
+      "label": "CPI gasoline, Canada",
+      "source": "Statistics Canada",
+      "tableId": "18-10-0004-01",
+      "vectorId": "v41691136",
+      "unit": "index (2002=100)",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2024-09-01",
+          "value": 218.4
+        },
+        {
+          "refPeriod": "2024-10-01",
+          "value": 220
+        },
+        {
+          "refPeriod": "2024-11-01",
+          "value": 220.1
+        },
+        {
+          "refPeriod": "2024-12-01",
+          "value": 218.7
+        },
+        {
+          "refPeriod": "2025-01-01",
+          "value": 227.4
+        },
+        {
+          "refPeriod": "2025-02-01",
+          "value": 228.8
+        },
+        {
+          "refPeriod": "2025-03-01",
+          "value": 224.7
+        },
+        {
+          "refPeriod": "2025-04-01",
+          "value": 201.7
+        },
+        {
+          "refPeriod": "2025-05-01",
+          "value": 205.5
+        },
+        {
+          "refPeriod": "2025-06-01",
+          "value": 204
+        },
+        {
+          "refPeriod": "2025-07-01",
+          "value": 202.5
+        },
+        {
+          "refPeriod": "2025-08-01",
+          "value": 205.4
+        },
+        {
+          "refPeriod": "2025-09-01",
+          "value": 209.4
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 199.4
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 203
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 188.6
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 189.5
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 196.3
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 238
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 259.3
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 273.7
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 245.8
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 254.6
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 252.2
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 267.6
+        }
+      ]
+    },
+    {
+      "key": "cpi_transportation",
+      "label": "CPI transportation, Canada",
+      "source": "Statistics Canada",
+      "tableId": "18-10-0004-01",
+      "vectorId": "v41691128",
+      "unit": "index (2002=100)",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2024-09-01",
+          "value": 169.3
+        },
+        {
+          "refPeriod": "2024-10-01",
+          "value": 169.9
+        },
+        {
+          "refPeriod": "2024-11-01",
+          "value": 170.4
+        },
+        {
+          "refPeriod": "2024-12-01",
+          "value": 173.4
+        },
+        {
+          "refPeriod": "2025-01-01",
+          "value": 173.1
+        },
+        {
+          "refPeriod": "2025-02-01",
+          "value": 173.6
+        },
+        {
+          "refPeriod": "2025-03-01",
+          "value": 173.1
+        },
+        {
+          "refPeriod": "2025-04-01",
+          "value": 170.5
+        },
+        {
+          "refPeriod": "2025-05-01",
+          "value": 171.7
+        },
+        {
+          "refPeriod": "2025-06-01",
+          "value": 172.6
+        },
+        {
+          "refPeriod": "2025-07-01",
+          "value": 173.3
+        },
+        {
+          "refPeriod": "2025-08-01",
+          "value": 172.7
+        },
+        {
+          "refPeriod": "2025-09-01",
+          "value": 171.8
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 171.1
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 171.6
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 172.6
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 170.2
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 172.2
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 179.5
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 183.5
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 187.1
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 184.2
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 186.8
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 185.7
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 186.3
+        }
+      ]
+    },
+    {
+      "key": "unemployment_rate",
+      "label": "Unemployment rate, Canada, 15+, seasonally adjusted",
+      "source": "Statistics Canada",
+      "tableId": "14-10-0287-01",
+      "vectorId": "v2062815",
+      "unit": "percent",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2025-09-01",
+          "value": 7.1
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 6.9
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 6.6
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 6.8
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 6.5
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 6.7
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 6.7
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 6.9
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 6.6
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 6.5
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 6.4
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 6.4
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 6.5
+        }
+      ]
+    },
+    {
+      "key": "household_saving_rate",
+      "label": "Household saving rate, Canada (SAAR)",
+      "source": "Statistics Canada",
+      "tableId": "36-10-0112-01",
+      "vectorId": "v62305984",
+      "unit": "percent",
+      "frequency": "quarterly",
+      "observations": [
+        {
+          "refPeriod": "2024-07-01",
+          "value": 5.9
+        },
+        {
+          "refPeriod": "2024-10-01",
+          "value": 5.5
+        },
+        {
+          "refPeriod": "2025-01-01",
+          "value": 5.3
+        },
+        {
+          "refPeriod": "2025-04-01",
+          "value": 4.3
+        },
+        {
+          "refPeriod": "2025-07-01",
+          "value": 4.4
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 3.7
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 3.3
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 3.7
+        }
+      ]
+    },
+    {
+      "key": "avg_weekly_earnings",
+      "label": "Average weekly earnings incl. overtime, all employees, Canada (SA)",
+      "source": "Statistics Canada",
+      "tableId": "14-10-0223-01",
+      "vectorId": "v79311153",
+      "unit": "dollars",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2025-07-01",
+          "value": 1305.63
+        },
+        {
+          "refPeriod": "2025-08-01",
+          "value": 1306.43
+        },
+        {
+          "refPeriod": "2025-09-01",
+          "value": 1314.65
+        },
+        {
+          "refPeriod": "2025-10-01",
+          "value": 1309.49
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 1315.19
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 1316.48
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 1319.29
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 1331.61
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 1332.83
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 1343.52
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 1336.3
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 1343.77
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 1347.14
+        }
+      ]
+    },
+    {
+      "key": "boc_policy_rate",
+      "label": "Bank of Canada target for the overnight rate (value in effect on 1st of month)",
+      "source": "Bank of Canada",
+      "tableId": "B114039",
+      "vectorId": null,
+      "unit": "percent",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2025-10-01",
+          "value": 2.5
+        },
+        {
+          "refPeriod": "2025-11-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2025-12-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-01-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-02-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-03-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-04-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-05-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-06-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-07-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-08-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-09-01",
+          "value": 2.25
+        },
+        {
+          "refPeriod": "2026-10-01",
+          "value": 2.25
+        }
+      ]
+    },
+    {
+      "key": "mortgage_5yr_rate",
+      "label": "5-year conventional mortgage rate, chartered banks (posted; last weekly obs per month)",
+      "source": "Bank of Canada",
+      "tableId": "V80691335",
+      "vectorId": null,
+      "unit": "percent",
+      "frequency": "monthly",
+      "observations": [
+        {
+          "refPeriod": "2025-10-29",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2025-11-26",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2025-12-31",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-01-28",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-02-25",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-03-25",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-04-29",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-05-27",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-06-24",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-07-29",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-08-26",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-09-30",
+          "value": 6.09
+        },
+        {
+          "refPeriod": "2026-10-21",
+          "value": 6.19
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Waymark Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (≈1040px) on Waymark's soft grey canvas; white cards only where a figure or table needs a frame. */
+:root {
+  --canvas: #F2F2F4;
+  --card: #FFFFFF;
+  --ink: #0B0B0D;
+  --muted: #5B5D66;
+  --line: #E1E1E7;
+  --line-strong: #B9BAC4;
+  --ai: #2F5BD3;          /* the AI boundary: Scout / Claude CLI */
+  --ai-soft: #E8EEFC;
+  --live: #1E7A3E;
+  --wip: #9A5B00;
+  --next: #5B5D66;
+  --hero: #0E0F12;
+  --hero-ink: #F4F4F6;
+  --hero-muted: #A3A5AF;
+  --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0C0C0E; --card: #17171B; --ink: #F1F1F4; --muted: #A2A4AE; --line: #2A2A31; --line-strong: #4A4B55;
+    --ai: #8FAEFF; --ai-soft: #1A2440; --live: #6FD08F; --wip: #F0B45A; --next: #A2A4AE;
+    --hero: #1E1F24; --hero-ink: #F4F4F6; --hero-muted: #A3A5AF; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --canvas: #0C0C0E; --card: #17171B; --ink: #F1F1F4; --muted: #A2A4AE; --line: #2A2A31; --line-strong: #4A4B55;
+  --ai: #8FAEFF; --ai-soft: #1A2440; --live: #6FD08F; --wip: #F0B45A; --next: #A2A4AE;
+  --hero: #1E1F24; --hero-ink: #F4F4F6; --hero-muted: #A3A5AF; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--canvas); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+.wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 44px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 800; line-height: 1.08; }
+h2 { font-size: 24px; font-weight: 700; }
+h3 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+p { margin: 0; max-width: 68ch; }
+.muted { color: var(--muted); }
+.eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+code, .mono { font-family: var(--font-mono); font-size: 12.5px; }
+section { display: grid; gap: 16px; }
+.section-head { display: grid; gap: 6px; }
+
+/* Hero */
+.hero { background: var(--hero); color: var(--hero-ink); border-radius: 28px; padding: 32px; display: grid; gap: 22px; }
+.hero .eyebrow { color: var(--hero-muted); }
+.hero p { color: var(--hero-muted); font-size: 16px; }
+.hero-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.stat { border-top: 1px solid rgba(255,255,255,0.14); padding-top: 12px; display: grid; gap: 2px; }
+.stat b { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--hero-muted); font-size: 13px; }
+.principle { display: flex; gap: 10px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.08); color: var(--hero-ink); }
+
+/* Cards + figures */
+.card { background: var(--card); border-radius: 24px; padding: 24px; box-shadow: 0 1px 2px rgba(10,10,20,0.04), 0 8px 24px rgba(10,10,20,0.05); }
+figure { margin: 0; display: grid; gap: 12px; }
+figcaption { color: var(--muted); font-size: 13.5px; max-width: 80ch; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.scroll svg { display: block; min-width: 760px; width: 100%; height: auto; color: var(--ink); }
+
+/* Legend chips */
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.live { color: var(--live); } .wip { color: var(--wip); } .next { color: var(--next); }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+td code { white-space: nowrap; }
+.yes { color: var(--ai); font-weight: 700; }
+.no { color: var(--muted); }
+
+/* DB groups */
+.db-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.stack table td:last-child { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.db-group { background: var(--card); border-radius: 20px; padding: 18px; display: grid; gap: 12px; align-content: start; box-shadow: 0 1px 2px rgba(10,10,20,0.04); }
+.db-group header { display: grid; gap: 2px; }
+.tbl { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; }
+.tbl-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.tbl-name { font-family: var(--font-mono); font-size: 13px; font-weight: 500; }
+.rows { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cols { font-size: 12.5px; color: var(--muted); }
+.fk { font-size: 11.5px; font-weight: 600; color: var(--ink); opacity: 0.75; }
+
+/* Module + screen grids */
+.mod-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.mod { background: var(--card); border-radius: 20px; padding: 18px; display: grid; gap: 8px; align-content: start; }
+.mod ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.mod li { display: grid; gap: 1px; }
+.mod li code { font-size: 12px; }
+.mod li span { font-size: 12.5px; color: var(--muted); }
+
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tab { background: var(--card); border-radius: 20px; padding: 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.tab h3 { display: flex; align-items: center; gap: 8px; }
+.tab ul { margin: 0; padding-left: 16px; font-size: 13px; color: var(--muted); display: grid; gap: 3px; }
+
+.roadmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.lane { background: var(--card); border-radius: 20px; padding: 18px; display: grid; gap: 10px; align-content: start; }
+.lane ul { margin: 0; padding-left: 16px; display: grid; gap: 5px; font-size: 13.5px; }
+
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.tree { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7; white-space: pre; margin: 0; }
+footer { color: var(--muted); font-size: 12.5px; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">Waymark · how it works · Oct 24, 2026</div>
+    <h1>Code decides the numbers.<br>Scout only explains them.</h1>
+    <p>Waymark is a local-first Canadian finance app. Everything runs on one laptop: a React app, a Node API, one SQLite file, and the Claude CLI as the AI. No bank login, no cloud database.</p>
+    <div class="hero-stats" aria-label="Project at a glance">
+      <div class="stat"><b>24</b><span>database tables</span></div>
+      <div class="stat"><b>12</b><span>migrations</span></div>
+      <div class="stat"><b>52</b><span>API endpoints</span></div>
+      <div class="stat"><b>12</b><span>AI tasks in use</span></div>
+      <div class="stat"><b>676</b><span>automated tests</span></div>
+    </div>
+    <div class="principle">
+      <span class="pill">Local-first</span>
+      <span class="pill">AI never reads the database</span>
+      <span class="pill">Every AI sentence is fact-checked</span>
+      <span class="pill">Templates if AI is off</span>
+    </div>
+  </header>
+
+  <!-- 1. System map -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">1 · The big picture</div>
+      <h2>Four boxes and one subprocess</h2>
+    </div>
+    <figure class="card">
+      <div class="scroll">
+        <svg viewBox="0 0 1000 430" role="img" aria-label="The browser talks to the Vite dev server, which proxies /api to the Node API. The API has routes, services, the engine, the AI layer and the repo. Only the repo talks to SQLite. The AI layer spawns the Claude CLI. A script writes Statistics Canada data to JSON files that the engine reads.">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+            <marker id="arr-ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ai)"/></marker>
+          </defs>
+
+          <!-- Browser -->
+          <rect x="20" y="150" width="170" height="130" rx="22" fill="var(--card)" stroke="var(--line-strong)"/>
+          <text x="105" y="185" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Phone / browser</text>
+          <text x="105" y="207" text-anchor="middle" font-size="12" fill="var(--muted)">React 19 + Tailwind</text>
+          <text x="105" y="225" text-anchor="middle" font-size="12" fill="var(--muted)">Home · Plan · Add</text>
+          <text x="105" y="243" text-anchor="middle" font-size="12" fill="var(--muted)">Pulse · Scout · Me</text>
+
+          <!-- Vite -->
+          <rect x="235" y="175" width="120" height="80" rx="18" fill="var(--card)" stroke="var(--line-strong)"/>
+          <text x="295" y="208" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Vite</text>
+          <text x="295" y="228" text-anchor="middle" font-size="12" fill="var(--muted)">:5180</text>
+          <line x1="190" y1="215" x2="233" y2="215" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+          <text x="211" y="205" text-anchor="middle" font-size="11" fill="var(--muted)">HTTP</text>
+
+          <!-- API frame -->
+          <rect x="400" y="40" width="380" height="360" rx="24" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="420" y="68" font-size="14" font-weight="700" fill="currentColor">API · Node 24 + Hono</text>
+          <text x="760" y="68" text-anchor="end" font-size="12" fill="var(--muted)">127.0.0.1:8787</text>
+          <line x1="355" y1="215" x2="398" y2="215" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+          <text x="377" y="205" text-anchor="middle" font-size="11" fill="var(--muted)">/api</text>
+
+          <!-- routes -->
+          <rect x="425" y="88" width="330" height="44" rx="12" fill="var(--card)" stroke="var(--line-strong)"/>
+          <text x="440" y="115" font-size="13" font-weight="700" fill="currentColor">routes</text>
+          <text x="740" y="115" text-anchor="end" font-size="12" fill="var(--muted)">validate input (zod)</text>
+          <!-- services -->
+          <rect x="425" y="150" width="330" height="44" rx="12" fill="var(--card)" stroke="var(--line-strong)"/>
+          <text x="440" y="177" font-size="13" font-weight="700" fill="currentColor">services</text>
+          <text x="740" y="177" text-anchor="end" font-size="12" fill="var(--muted)">orchestrate one request</text>
+          <line x1="590" y1="132" x2="590" y2="148" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- engine / ai / repo -->
+          <rect x="425" y="232" width="100" height="78" rx="12" fill="var(--card)" stroke="var(--line-strong)"/>
+          <text x="475" y="262" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">engine</text>
+          <text x="475" y="281" text-anchor="middle" font-size="11.5" fill="var(--muted)">all the math</text>
+          <text x="475" y="297" text-anchor="middle" font-size="11.5" fill="var(--muted)">no I/O</text>
+
+          <rect x="540" y="232" width="100" height="78" rx="12" fill="var(--ai-soft)" stroke="var(--ai)"/>
+          <text x="590" y="262" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ai)">ai</text>
+          <text x="590" y="281" text-anchor="middle" font-size="11.5" fill="var(--ai)">parse + word</text>
+          <text x="590" y="297" text-anchor="middle" font-size="11.5" fill="var(--ai)">+ guard</text>
+
+          <rect x="655" y="232" width="100" height="78" rx="12" fill="var(--card)" stroke="var(--line-strong)"/>
+          <text x="705" y="262" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">repo</text>
+          <text x="705" y="281" text-anchor="middle" font-size="11.5" fill="var(--muted)">only place</text>
+          <text x="705" y="297" text-anchor="middle" font-size="11.5" fill="var(--muted)">with SQL</text>
+
+          <line x1="500" y1="194" x2="478" y2="230" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+          <line x1="590" y1="194" x2="590" y2="230" stroke="var(--ai)" stroke-width="1.5" marker-end="url(#arr-ai)"/>
+          <line x1="680" y1="194" x2="702" y2="230" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <text x="590" y="350" text-anchor="middle" font-size="12" fill="var(--muted)">engine and ai never import each other or the database</text>
+
+          <!-- SQLite -->
+          <rect x="830" y="215" width="150" height="100" rx="22" fill="var(--card)" stroke="var(--line-strong)"/>
+          <text x="905" y="250" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">SQLite</text>
+          <text x="905" y="271" text-anchor="middle" font-size="12" fill="var(--muted)">data/app.db</text>
+          <text x="905" y="289" text-anchor="middle" font-size="12" fill="var(--muted)">Drizzle ORM</text>
+          <line x1="755" y1="271" x2="828" y2="271" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+          <text x="792" y="262" text-anchor="middle" font-size="11" fill="var(--muted)">SQL</text>
+
+          <!-- Claude CLI -->
+          <rect x="830" y="70" width="150" height="100" rx="22" fill="var(--ai-soft)" stroke="var(--ai)"/>
+          <text x="905" y="105" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ai)">Claude CLI</text>
+          <text x="905" y="126" text-anchor="middle" font-size="12" fill="var(--ai)">Sonnet · no tools</text>
+          <text x="905" y="144" text-anchor="middle" font-size="12" fill="var(--ai)">no internet, no DB</text>
+          <path d="M640 250 C 720 250, 760 150, 828 130" fill="none" stroke="var(--ai)" stroke-width="1.5" marker-end="url(#arr-ai)"/>
+          <text x="742" y="168" text-anchor="middle" font-size="11" fill="var(--ai)">spawns claude -p</text>
+
+          <!-- StatCan -->
+          <rect x="20" y="330" width="240" height="70" rx="18" fill="var(--card)" stroke="var(--line-strong)" stroke-dasharray="5 4"/>
+          <text x="140" y="360" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Statistics Canada + Bank of Canada</text>
+          <text x="140" y="380" text-anchor="middle" font-size="12" fill="var(--muted)">public APIs, no key</text>
+          <path d="M260 365 L 470 365 L 470 312" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+          <text x="360" y="355" text-anchor="middle" font-size="11" fill="var(--muted)">pnpm data:statcan → JSON files</text>
+        </svg>
+      </div>
+      <figcaption>A request enters through routes, a service coordinates it, and only three kinds of work happen inside: the <b>engine</b> computes, the <b>repo</b> reads and writes SQLite, and the <b>ai</b> layer turns text into structure or structure into short sentences. Economic data is fetched once by a script and read from JSON.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 1b. Stack -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">1b · Stack</div>
+      <h2>Exact versions</h2>
+      <p class="muted">One <code>package.json</code>, TypeScript strict everywhere (no <code>any</code>), shared types imported by both server and web.</p>
+    </div>
+    <div class="stack">
+      <div class="card"><table aria-label="Backend stack">
+        <thead><tr><th>Backend</th><th>Version</th></tr></thead>
+        <tbody>
+          <tr><td>Node.js (runs TS via tsx)</td><td>24.11</td></tr>
+          <tr><td>Hono + @hono/node-server</td><td>4.13</td></tr>
+          <tr><td>Drizzle ORM + drizzle-kit</td><td>latest</td></tr>
+          <tr><td>better-sqlite3 (SQLite)</td><td>13 (3.53)</td></tr>
+          <tr><td>zod (validation, AI schemas)</td><td>4.6</td></tr>
+          <tr><td>Vitest</td><td>676 tests</td></tr>
+        </tbody></table></div>
+      <div class="card"><table aria-label="Frontend stack">
+        <thead><tr><th>Frontend</th><th>Version</th></tr></thead>
+        <tbody>
+          <tr><td>React + react-router</td><td>19</td></tr>
+          <tr><td>Vite (dev :5180, proxy /api)</td><td>latest</td></tr>
+          <tr><td>Tailwind CSS (@theme tokens)</td><td>4.3</td></tr>
+          <tr><td>Charts</td><td>hand-rolled SVG</td></tr>
+          <tr><td>TypeScript</td><td>7.0</td></tr>
+        </tbody></table></div>
+      <div class="card"><table aria-label="AI and data stack">
+        <thead><tr><th>AI &amp; data</th><th>Version</th></tr></thead>
+        <tbody>
+          <tr><td>Claude Code CLI (<code>claude -p</code>)</td><td>2.1</td></tr>
+          <tr><td>Model</td><td>Sonnet</td></tr>
+          <tr><td>StatCan WDS (CPI, LFS, SFS)</td><td>public API</td></tr>
+          <tr><td>Bank of Canada Valet</td><td>public API</td></tr>
+          <tr><td>Fonts</td><td>Plus Jakarta Sans</td></tr>
+        </tbody></table></div>
+    </div>
+  </section>
+
+  <!-- 2. Ask Scout lifecycle -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">2 · One question, end to end</div>
+      <h2>What happens when you ask Scout something</h2>
+      <p class="muted">Example: “Where did my money go last month?” Two AI calls, about 6 seconds, every number from the engine.</p>
+    </div>
+    <figure class="card">
+      <div class="scroll">
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Five steps: the question, AI call one picks which visuals to show, the engine computes them from SQLite, AI call two writes at most two sentences from those facts and the guard checks every number, then the answer is saved and rendered.">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          </defs>
+          <g font-size="12">
+            <!-- step boxes -->
+            <rect x="10" y="40" width="170" height="150" rx="18" fill="var(--card)" stroke="var(--line-strong)"/>
+            <text x="28" y="68" font-weight="700" font-size="13" fill="currentColor">1 · You ask</text>
+            <text x="28" y="95" fill="var(--muted)">“Where did my money</text>
+            <text x="28" y="112" fill="var(--muted)">go last month?”</text>
+            <text x="28" y="145" fill="var(--muted)">blocked here if it's</text>
+            <text x="28" y="162" fill="var(--muted)">stock picks / injection</text>
+
+            <rect x="210" y="40" width="180" height="150" rx="18" fill="var(--ai-soft)" stroke="var(--ai)"/>
+            <text x="228" y="68" font-weight="700" font-size="13" fill="var(--ai)">2 · AI picks visuals</text>
+            <text x="228" y="95" fill="var(--ai)">sees: question, last 6</text>
+            <text x="228" y="112" fill="var(--ai)">messages, a summary</text>
+            <text x="228" y="140" class="mono" font-family="var(--font-mono)" font-size="11" fill="var(--ai)">spending_breakdown</text>
+            <text x="228" y="157" class="mono" font-family="var(--font-mono)" font-size="11" fill="var(--ai)">{ months: 1 }</text>
+
+            <rect x="420" y="40" width="170" height="150" rx="18" fill="var(--card)" stroke="currentColor" stroke-width="1.5"/>
+            <text x="438" y="68" font-weight="700" font-size="13" fill="currentColor">3 · Engine computes</text>
+            <text x="438" y="95" fill="var(--muted)">reads transactions</text>
+            <text x="438" y="112" fill="var(--muted)">from SQLite</text>
+            <text x="438" y="140" fill="currentColor">Housing $1,765</text>
+            <text x="438" y="157" fill="currentColor">Food $1,219 …</text>
+
+            <rect x="620" y="40" width="180" height="150" rx="18" fill="var(--ai-soft)" stroke="var(--ai)"/>
+            <text x="638" y="68" font-weight="700" font-size="13" fill="var(--ai)">4 · AI writes 2 lines</text>
+            <text x="638" y="95" fill="var(--ai)">sees: only those facts</text>
+            <text x="638" y="122" fill="var(--ai)">guard: every number</text>
+            <text x="638" y="139" fill="var(--ai)">must be in the facts,</text>
+            <text x="638" y="156" fill="var(--ai)">no sources, no advice</text>
+
+            <rect x="830" y="40" width="160" height="150" rx="18" fill="var(--card)" stroke="var(--line-strong)"/>
+            <text x="848" y="68" font-weight="700" font-size="13" fill="currentColor">5 · Save + show</text>
+            <text x="848" y="95" fill="var(--muted)">scout_messages</text>
+            <text x="848" y="112" fill="var(--muted)">sentence + chart</text>
+            <text x="848" y="129" fill="var(--muted)">+ follow-up chips</text>
+          </g>
+          <g font-family="var(--font-mono)" font-size="10.5">
+            <text x="28" y="182" fill="var(--muted)">services/scout.ts</text>
+            <text x="228" y="182" fill="var(--ai)">ai/tasks/scoutRoute.ts</text>
+            <text x="438" y="182" fill="var(--muted)">engine/scoutBlocks.ts</text>
+            <text x="638" y="182" fill="var(--ai)">scoutFrame.ts + guard.ts</text>
+            <text x="848" y="182" fill="var(--muted)">repo/scout.ts</text>
+          </g>
+          <line x1="180" y1="115" x2="208" y2="115" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <line x1="390" y1="115" x2="418" y2="115" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <line x1="590" y1="115" x2="618" y2="115" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <line x1="800" y1="115" x2="828" y2="115" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+          <!-- fallback rail -->
+          <path d="M300 190 L300 245 L710 245 L710 190" fill="none" stroke="var(--line-strong)" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="505" y="268" text-anchor="middle" font-size="12" fill="var(--muted)">if either AI call fails, is slow (15s budget) or breaks a rule → keyword router / engine template instead</text>
+        </svg>
+      </div>
+      <figcaption>Blue steps are the only places the AI is involved. It chooses <i>which</i> visual to show and writes the sentence; it never computes or looks up a number. If Claude is unavailable the app still answers, using templates.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 3. What the AI can see -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">3 · Data access</div>
+      <h2>What the AI can and can't see</h2>
+      <p class="muted">The AI has no database connection, no tools, no internet. A service hands it a small, specific bundle per task; nothing else reaches it.</p>
+    </div>
+    <div class="card scroll">
+      <table aria-label="Each AI task, what it receives and the check applied to its output">
+        <thead><tr><th>Task</th><th>Used in</th><th>It receives</th><th>Checked by</th></tr></thead>
+        <tbody>
+          <tr><td><code>parse_entry</code></td><td>Add</td><td>Your typed or spoken text, category list</td><td>Amount must be a number you wrote; you confirm before saving</td></tr>
+          <tr><td><code>parse_receipt</code></td><td>Add</td><td>One receipt photo in its own temp folder (read-only), deleted after</td><td>File verified by bytes, 8 MB cap; you confirm</td></tr>
+          <tr><td><code>parse_goal</code></td><td>Onboarding, goals</td><td>Your goal sentence, today’s date</td><td>Amounts only from your words; years are never amounts</td></tr>
+          <tr><td><code>scout_route</code></td><td>Scout</td><td>Question, last 6 messages, a summary (life stage, goal name, loan names, top categories, cushion months)</td><td>Only allowed visual types; prices must appear in your question</td></tr>
+          <tr><td><code>scout_frame</code></td><td>Scout</td><td>The numbers in the visuals being shown</td><td>Guard: ≤ 2 sentences, numbers ⊂ facts</td></tr>
+          <tr><td><code>plan_turn</code></td><td>Plan builder</td><td>Your message, the draft goal and constraints</td><td>Every field must match your message, else rule-based reading</td></tr>
+          <tr><td><code>plan_reply</code> · <code>plan_checkin</code> · <code>plan_review</code></td><td>Plans</td><td>Computed plan facts</td><td>Guard + no scolding words</td></tr>
+          <tr><td><code>trend_note</code></td><td>Home (weekly)</td><td>Top 3 detected trends</td><td>Guard; cached once per week</td></tr>
+          <tr><td><code>explain_affordability</code> · <code>understand_user</code></td><td>Afford, onboarding</td><td>The verdict / key facts the engine computed</td><td>Guard; must keep the engine’s verdict</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="two">
+      <div class="card">
+        <h3>Never sent to the AI</h3>
+        <ul class="rules">
+          <li>Other users’ data, or any table directly</li>
+          <li>Your full transaction history</li>
+          <li>Account numbers or logins (the app has none)</li>
+          <li>Statistics Canada sources (kept internal, never cited)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>How it’s called</h3>
+        <ul class="rules">
+          <li><code>claude -p</code> with <code>--tools ""</code>, no MCP, no settings, JSON schema output</li>
+          <li>Max 2 calls at once; cancelled if the request stops waiting</li>
+          <li>Answers cached in <code>ai_cache</code>; every call logged in <code>events</code></li>
+          <li>Home makes <b>zero</b> AI calls; Sonnet beat Haiku on speed via the CLI</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Database -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">4 · Database</div>
+      <h2>24 tables in one SQLite file</h2>
+      <p class="muted">Every user-owned row cascades from <code>users</code>. Money is stored in dollars, dates as <code>YYYY-MM-DD</code>, ids as UUIDs. Row counts are the current demo data (8 personas).</p>
+    </div>
+    <div class="db-grid">
+      <article class="db-group">
+        <header><h3>People &amp; money</h3><span class="muted" style="font-size:12.5px">who you are, what you have, what you spend</span></header>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">users</span><span class="rows">8</span></div><span class="cols">age, province, housing, income, essentials, tone, risk, home value</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">accounts</span><span class="rows">29</span></div><span class="cols">chequing … mortgage, balance, rate</span><span class="fk">→ users</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">balance_snapshots</span><span class="rows">203</span></div><span class="cols">monthly balance history (net-worth trend)</span><span class="fk">→ accounts</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">transactions</span><span class="rows">3,657</span></div><span class="cols">date, time, amount, merchant, category, source</span><span class="fk">→ users · → accounts (loans)</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">merchant_rules</span><span class="rows">0</span></div><span class="cols">“SQ *TIMS” → Restaurants, learned from fixes</span><span class="fk">→ users</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">quick_add_buttons</span><span class="rows">0</span></div><span class="cols">pinned buttons (others are learned live)</span><span class="fk">→ users</span></div>
+      </article>
+      <article class="db-group">
+        <header><h3>Goals, plans &amp; suggestions</h3><span class="muted" style="font-size:12.5px">what you want and how it’s going</span></header>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">goals</span><span class="rows">8</span></div><span class="cols">kind, target, date, status</span><span class="fk">→ users</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">strategies</span><span class="rows">0</span></div><span class="cols">auto-transfer, cap, avalanche…</span><span class="fk">→ users · goals · pulse</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">suggestions</span><span class="rows">3</span></div><span class="cols">yes / no / later, structured “why”</span><span class="fk">→ users</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">plan_drafts</span><span class="rows">0</span></div><span class="cols">plan chat: goal, constraints, options</span><span class="fk">→ users</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">plan_checkins</span><span class="rows">0</span></div><span class="cols">one per goal per month</span><span class="fk">→ goals</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">plan_reviews</span><span class="rows">0</span></div><span class="cols">end result per goal</span><span class="fk">→ goals</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">rules_registry</span><span class="rows">19</span></div><span class="cols">rule versions + internal sources</span></div>
+      </article>
+      <article class="db-group">
+        <header><h3>Scout &amp; peers</h3><span class="muted" style="font-size:12.5px">conversations and example strategies</span></header>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">scout_conversations</span><span class="rows">0</span></div><span class="cols">one chat thread</span><span class="fk">→ users</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">scout_messages</span><span class="rows">0</span></div><span class="cols">text, visual blocks, follow-ups</span><span class="fk">→ conversations</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">pulse_strategies</span><span class="rows">63</span></div><span class="cols">example peer strategies + fit conditions, tags</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">trend_notes</span><span class="rows">0</span></div><span class="cols">weekly “Scout noticed” cache</span><span class="fk">→ users</span></div>
+      </article>
+      <article class="db-group">
+        <header><h3>System</h3><span class="muted" style="font-size:12.5px">cache, metrics, layout memory</span></header>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">ai_cache</span><span class="rows">3</span></div><span class="cols">hash of prompt → answer</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">events</span><span class="rows">6</span></div><span class="cols">suggestion answers, AI calls, plans started</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">dashboard_layouts</span><span class="rows">1</span></div><span class="cols">last widget set per user</span><span class="fk">→ users</span></div>
+      </article>
+      <article class="db-group">
+        <header><h3>Bills &amp; moves</h3><span class="muted" style="font-size:12.5px">what’s coming up and money you moved</span></header>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">recurring_items</span><span class="rows">0</span></div><span class="cols">rent, paydays, phone, groceries ~$80/wk</span><span class="fk">→ users · → accounts</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">recurring_logs</span><span class="rows">0</span></div><span class="cols">logged / skipped per due date</span><span class="fk">→ recurring_items · transactions</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">recurring_dismissed</span><span class="rows">0</span></div><span class="cols">“Track it?” prompts you declined</span><span class="fk">→ users</span></div>
+        <div class="tbl"><div class="tbl-head"><span class="tbl-name">account_moves</span><span class="rows">0</span></div><span class="cols">guided moves: planned → done; balances + snapshots</span><span class="fk">→ users · accounts</span></div>
+      </article>
+    </div>
+    <div class="two">
+      <div class="card">
+        <h3>Safety rules</h3>
+        <ul class="rules">
+          <li>CHECK constraints on money, dates, enums</li>
+          <li>Migrations never edited once applied; a test upgrades a DB with real rows</li>
+          <li>Automatic backup before any migration or reset</li>
+          <li><code>db:reset</code> refuses if real (non-demo) users exist</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Commands</h3>
+        <ul class="rules">
+          <li><code>pnpm db:reset</code> fresh DB + 8 demo personas</li>
+          <li><code>pnpm db:migrate</code> · <code>pnpm db:backup</code> · <code>pnpm db:check</code></li>
+          <li><code>pnpm data:statcan</code> refresh economy data</li>
+          <li>Postgres later: swap the Drizzle driver, same schema</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Engine -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">5 · The engine</div>
+      <h2>Where every number comes from</h2>
+      <p class="muted">Pure TypeScript functions over plain data. No network, no database, fully unit-tested.</p>
+    </div>
+    <div class="mod-grid">
+      <div class="mod"><h3>Understand you</h3><ul>
+        <li><code>features</code><span>income, spend, cushion months, debt, split</span></li>
+        <li><code>lifeStage</code><span>starting out … pre-retirement</span></li>
+        <li><code>trends</code><span>direction, streaks, spikes, price vs habit</span></li>
+      </ul></div>
+      <div class="mod"><h3>Decide</h3><ul>
+        <li><code>rules/*</code><span>18 versioned rules → suggestions</span></li>
+        <li><code>recommend</code><span>ranks, filters by risk and history</span></li>
+        <li><code>afford</code><span>Comfortable / Stretch / Would hurt</span></li>
+      </ul></div>
+      <div class="mod"><h3>Plan &amp; predict</h3><ul>
+        <li><code>projection</code><span>your path vs with the plan</span></li>
+        <li><code>strategy</code><span>progress from real transactions</span></li>
+        <li><code>peerOutcomes</code><span>example peer curves (labelled)</span></li>
+      </ul></div>
+      <div class="mod"><h3>Show</h3><ul>
+        <li><code>widgets</code><span>which cards each person sees</span></li>
+        <li><code>scoutBlocks</code><span>builds every Scout visual</span></li>
+        <li><code>why</code><span>Now / Expected / Because rows</span></li>
+      </ul></div>
+      <div class="mod"><h3>Canada</h3><ul>
+        <li><code>economy</code><span>CPI by category, unemployment, policy rate</span></li>
+        <li><code>limits</code><span>TFSA $7,000 · FHSA $8,000 · RRSP $33,810 (2026)</span></li>
+      </ul></div>
+      <div class="mod"><h3>Money in motion</h3><ul>
+        <li><code>recurring</code><span>bill + payday detection, safe to spend</span></li>
+        <li><code>accounts</code><span>net worth, interest, guided moves</span></li>
+        <li><code>goalPlans</code> · <code>planTracking</code><span>plan options, prediction, check-ins</span></li>
+        <li><code>pulseFit</code><span>ranks + resizes peer strategies for you</span></li>
+      </ul></div>
+      <div class="mod"><h3>Input help</h3><ul>
+        <li><code>merchants</code><span>“SQ *TIMS 4432” = Tim Hortons</span></li>
+        <li><code>quickAdd</code><span>buttons ranked by time of day</span></li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- 6. Screens -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">6 · The app</div>
+      <h2>Five tabs, one phone</h2>
+      <p class="muted">On a laptop the app renders inside a phone frame with a demo panel beside it, so anyone can switch between the 8 personas.</p>
+    </div>
+    <div class="tabs">
+      <div class="tab"><h3>Home</h3><ul><li>Safety-net hero</li><li>Your one thing</li><li>Where your money goes</li><li>Scout noticed</li></ul></div>
+      <div class="tab"><h3>Plan</h3><ul><li>Goals + prediction</li><li>Plan builder chat</li><li>Strategies</li><li>More ideas</li></ul></div>
+      <div class="tab"><h3>Add</h3><ul><li>Frequent buttons</li><li>Type or say it</li><li>Manual entry</li><li>Receipt photo</li></ul></div>
+      <div class="tab"><h3>Pulse</h3><ul><li>Peer strategies</li><li>How it works</li><li>People like you</li><li>If you try it</li></ul></div>
+      <div class="tab"><h3>Scout</h3><ul><li>Ask anything</li><li>Answers as charts</li><li>Follow-up chips</li></ul></div>
+    </div>
+    <p class="muted" style="font-size:13.5px">Plus <b>Me</b> (profile, accounts, preferences), <b>Onboarding</b> (14 questions) and <b>Trends</b>.</p>
+  </section>
+
+  <!-- 7. API -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">7 · API</div>
+      <h2>Endpoints by area</h2>
+      <p class="muted">All under <code>/api/users/:id/…</code> unless shown; request and response types live in <code>shared/</code>, used by both server and app.</p>
+    </div>
+    <div class="card scroll">
+      <table aria-label="API endpoints grouped by area with status">
+        <thead><tr><th>Area</th><th>Endpoints</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>People</td><td><code>GET /users</code> · <code>POST /onboarding</code> · <code>GET/PATCH profile</code> · <code>GET understanding</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Home</td><td><code>GET dashboard</code> · <code>GET spending</code> · <code>GET suggestions</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Money</td><td><code>GET/POST transactions</code> · <code>PATCH/DELETE transactions/:id</code> · <code>GET quick-add</code> · <code>POST parse-entry</code> · <code>POST receipt</code> · <code>GET/POST/PUT accounts</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Decisions</td><td><code>POST suggestions/:id/respond</code> · <code>/undo</code> · <code>POST afford</code> · <code>POST goal</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Strategies</td><td><code>GET strategies</code> · <code>GET strategies/:id</code> · <code>GET /pulse</code> · <code>GET /pulse/:id</code> · <code>POST pulse/:id/try</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Scout</td><td><code>GET scout</code> · <code>POST scout</code> · <code>POST scout/new</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Goal plans</td><td><code>POST plans/draft</code> · <code>POST plans/draft/:id/accept</code> · <code>GET goals</code> · <code>GET goals/:id/plan</code> · <code>POST goals/:id/close</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Trends</td><td><code>GET trends</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Recurring</td><td><code>GET/POST/PATCH/DELETE recurring</code> · <code>GET upcoming</code> · confirm / skip · dismiss</td><td><span class="status live">Live (API)</span></td></tr>
+          <tr><td>Accounts &amp; moves</td><td><code>GET accounts/overview</code> · <code>GET accounts/:id</code> · <code>POST moves</code> · <code>POST moves/:id/done</code> · <code>/cancel</code></td><td><span class="status live">Live</span></td></tr>
+          <tr><td>Data</td><td><code>GET /economy</code> · <code>GET /health</code></td><td><span class="status live">Live</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 8. Folders -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">8 · Code layout</div>
+      <h2>Where things live</h2>
+    </div>
+    <div class="two">
+      <div class="card scroll"><pre class="tree">shared/        types + API contracts (both sides)
+  categories.ts  37 categories in 10 groups
+  scout.ts · plans.ts · insights.ts · recurring.ts
+server/
+  routes/      HTTP + validation
+  services/    one function per user action
+  engine/      all calculations (pure)
+  ai/          Claude CLI, prompts, guard, cache
+  repo/        all SQL
+  db/          schema, migrations, seed, backup
+web/src/
+  screens/     one file per screen
+  components/  charts/, blocks/, scout/
+scripts/       StatCan + Bank of Canada fetch
+data/          app.db, statcan/*.json, backups/</pre></div>
+      <div class="card">
+        <h3>Run it</h3>
+        <ul class="rules">
+          <li><code>pnpm install</code></li>
+          <li><code>pnpm db:reset</code></li>
+          <li><code>pnpm dev</code> → open <code>localhost:5180</code></li>
+          <li><code>WAYMARK_AI=off</code> runs everything without Claude</li>
+          <li><code>pnpm test</code> · <code>pnpm typecheck</code></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. Status -->
+  <section>
+    <div class="section-head">
+      <div class="eyebrow">9 · Where we are</div>
+      <h2>Build status</h2>
+    </div>
+    <div class="roadmap">
+      <div class="lane"><span class="status live">Live</span><ul>
+        <li>Onboarding, 8 demo personas, phone frame on desktop</li>
+        <li>Home: Quick win / Your next step, spending donut, Scout noticed, accounts + net worth</li>
+        <li>Add: frequent (by time of day), voice/text, manual, receipt</li>
+        <li>Ask Scout with visual answers</li>
+        <li>Goal plans: build with Scout, two-phase, prediction, check-ins, review</li>
+        <li>Trends + evidence on every suggestion; structured “why”</li>
+        <li>Personalised Pulse (63 Canadian examples, sized to you)</li>
+        <li>Guided money moves; recurring bills API</li>
+      </ul></div>
+      <div class="lane"><span class="status wip">In progress</span><ul>
+        <li>Recurring UI: Repeats, Bills &amp; regulars, Coming up, Safe to spend</li>
+        <li>“Track it?” prompts on Home</li>
+      </ul></div>
+      <div class="lane"><span class="status next">Next</span><ul>
+        <li>Anthropic API instead of the CLI (for real users)</li>
+        <li>Bank sync (aggregator, then open banking)</li>
+        <li>Capacitor wrap for iOS / Android</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <footer>Waymark MVP · local demo · educational, not financial advice · numbers above reflect the freshly seeded dev database on Oct 24, 2026.</footer>
+</div>
+
+</body>
+</html>
