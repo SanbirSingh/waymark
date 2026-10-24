@@ -1,10 +1,9 @@
 // Onboarding questions: what the app asks to understand a person.
 // Each question says WHY it is asked (shown under the question) and which engine signal it feeds.
-// Answers are typed by OnboardingAnswers in ./api.ts.
+// Answers are typed by OnboardingAnswers in ./api.ts. Kept short on purpose: dependents, pay cadence,
+// struggles, risk comfort and tone are defaulted by the server and learned or edited later (Me → Preferences).
 
-import type {
-  AccountType, GoalKind, Housing, NudgeStyle, PayPattern, Province, RiskComfort, Struggle,
-} from './types.ts';
+import type { AccountType, GoalKind, Housing, Province } from './types.ts';
 
 export interface Choice<T extends string> {
   value: T;
@@ -12,7 +11,7 @@ export interface Choice<T extends string> {
   hint?: string;
 }
 
-export type OnboardingStepId = 'about' | 'money_flow' | 'balances' | 'goals' | 'style';
+export type OnboardingStepId = 'about' | 'money_flow' | 'balances' | 'goals';
 
 interface QuestionBase {
   id: string;
@@ -25,14 +24,10 @@ interface QuestionBase {
 
 export type OnboardingQuestion =
   | (QuestionBase & { input: 'text'; field: 'displayName' | 'goalText'; placeholder: string })
-  | (QuestionBase & { input: 'number'; field: 'age' | 'dependents' | 'monthlyTakeHome'; min: number; max: number; prefix?: '$'; suffix?: string })
+  | (QuestionBase & { input: 'number'; field: 'age' | 'monthlyTakeHome'; min: number; max: number; prefix?: '$'; suffix?: string })
   | (QuestionBase & { input: 'single'; field: 'province'; choices: Choice<Province>[] })
   | (QuestionBase & { input: 'single'; field: 'housing'; choices: Choice<Housing>[] })
-  | (QuestionBase & { input: 'single'; field: 'payPattern'; choices: Choice<PayPattern>[] })
   | (QuestionBase & { input: 'single'; field: 'goalKind'; choices: Choice<GoalKind>[] })
-  | (QuestionBase & { input: 'single'; field: 'riskComfort'; choices: Choice<RiskComfort>[] })
-  | (QuestionBase & { input: 'single'; field: 'nudgeStyle'; choices: Choice<NudgeStyle>[] })
-  | (QuestionBase & { input: 'multi'; field: 'struggles'; choices: Choice<Struggle>[]; max: number })
   | (QuestionBase & { input: 'balances'; field: 'balances'; accounts: Choice<AccountType>[] })
   | (QuestionBase & { input: 'toggle'; field: 'peerComparisonOptIn'; onLabel: string; offLabel: string });
 
@@ -41,7 +36,6 @@ export const ONBOARDING_STEPS: { id: OnboardingStepId; title: string; subtitle: 
   { id: 'money_flow', title: 'Money in, money out', subtitle: 'Rough numbers are fine. You can fix them later.' },
   { id: 'balances', title: 'What you have and owe', subtitle: 'Only what you’re comfortable sharing. Nothing is linked.' },
   { id: 'goals', title: 'What you want', subtitle: 'Say it your way. We’ll turn it into a plan.' },
-  { id: 'style', title: 'How we work together', subtitle: 'You stay in control of every suggestion.' },
 ];
 
 export const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
@@ -83,12 +77,6 @@ export const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
       { value: 'with_family', label: 'I live with family' },
     ],
   },
-  {
-    id: 'dependents', step: 'about', input: 'number', field: 'dependents', min: 0, max: 10,
-    prompt: 'How many people depend on your income?',
-    why: 'More people relying on you means a bigger safety cushion.',
-    feeds: 'emergencyTargetMonths, lifeStage=family',
-  },
 
   // --- Money in, money out --------------------------------------------------
   {
@@ -96,18 +84,6 @@ export const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
     prompt: 'About how much lands in your account each month, after tax?',
     why: 'Every suggestion is sized to your real income, never a generic number.',
     feeds: 'monthlyIncome (until transactions exist), savingsRate, debtToIncome',
-  },
-  {
-    id: 'pay_pattern', step: 'money_flow', input: 'single', field: 'payPattern',
-    prompt: 'How do you get paid?',
-    why: 'Irregular income needs a different plan than a steady paycheque.',
-    feeds: 'incomeVolatility prior, emergencyTargetMonths, payday transfer timing',
-    choices: [
-      { value: 'biweekly', label: 'Every two weeks' },
-      { value: 'semimonthly', label: 'Twice a month' },
-      { value: 'monthly', label: 'Once a month' },
-      { value: 'irregular', label: 'It varies', hint: 'Freelance, gig, commission, shifts' },
-    ],
   },
   // No "what do your must-pay costs add up to?" question: users shouldn't have to do that math.
   // The server starts from an estimate (engine/essentials.ts) and replaces it with detected bills + logged spending.
@@ -155,45 +131,10 @@ export const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
     why: 'We’ll turn this into a goal with an amount and a date you can change.',
     feeds: 'AI parse → Goal{kind, targetAmount, targetDate}',
   },
-  {
-    id: 'struggles', step: 'goals', input: 'multi', field: 'struggles', max: 3, optional: true,
-    prompt: 'What makes money hard right now? Pick up to 3.',
-    why: 'We’ll focus on what’s actually in your way, not generic tips.',
-    feeds: 'rule ranking boosts (e.g. overspend_food → category cap)',
-    choices: [
-      { value: 'dont_know_where_it_goes', label: 'I don’t know where it goes' },
-      { value: 'overspend_food', label: 'Food and delivery add up' },
-      { value: 'irregular_income', label: 'My income is unpredictable' },
-      { value: 'debt_stuck', label: 'Debt feels stuck' },
-      { value: 'saving_feels_impossible', label: 'Saving feels impossible' },
-      { value: 'dont_know_next_step', label: 'I don’t know what to do next' },
-    ],
-  },
 
   // --- How we work together -------------------------------------------------
   {
-    id: 'risk', step: 'style', input: 'single', field: 'riskComfort',
-    prompt: 'When it comes to your money, you’d rather…',
-    why: 'Higher-risk ideas only show up if they fit you, and always with a pause to think.',
-    feeds: 'risk-tag filtering, sleep-on-it friction',
-    choices: [
-      { value: 'safety_first', label: 'Play it safe', hint: 'Protect what I have' },
-      { value: 'balanced', label: 'Balance it', hint: 'Some growth, some safety' },
-      { value: 'growth', label: 'Grow it', hint: 'I’m OK with ups and downs' },
-    ],
-  },
-  {
-    id: 'nudge', step: 'style', input: 'single', field: 'nudgeStyle',
-    prompt: 'How should we talk to you?',
-    why: 'Same facts, your tone.',
-    feeds: 'AI tone instruction',
-    choices: [
-      { value: 'gentle', label: 'Gentle and encouraging' },
-      { value: 'direct', label: 'Straight to the point' },
-    ],
-  },
-  {
-    id: 'peer', step: 'style', input: 'toggle', field: 'peerComparisonOptIn',
+    id: 'peer', step: 'goals', input: 'toggle', field: 'peerComparisonOptIn',
     prompt: 'Show how people like you are doing?',
     why: 'Anonymous Canadian benchmarks for your age group. We lead with what you’re doing well. Turn off anytime.',
     feeds: 'peer_comparison widget, Strategy Pulse',

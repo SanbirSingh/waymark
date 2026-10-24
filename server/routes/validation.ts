@@ -27,9 +27,9 @@ export const onboardingSchema = z.object({
   age: z.number().int().min(18).max(120),
   province: z.enum(['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']),
   housing: z.enum(['rent', 'own_mortgage', 'own_outright', 'with_family']),
-  dependents: z.number().int().min(0).max(20),
+  dependents: z.number().int().min(0).max(20).optional(),
   monthlyTakeHome: money,
-  payPattern: z.enum(['biweekly', 'semimonthly', 'monthly', 'irregular']),
+  payPattern: z.enum(['biweekly', 'semimonthly', 'monthly', 'irregular']).optional(),
   monthlyEssentials: money.nullish(),
   balances: z.array(z.object({
     type: z.enum(ACCOUNT_TYPES),
@@ -38,9 +38,9 @@ export const onboardingSchema = z.object({
   })).max(20),
   goalKind: z.enum(['emergency_fund', 'save_for_home', 'pay_off_debt', 'cut_spending', 'big_purchase', 'start_investing', 'get_organized']).nullable(),
   goalText: z.string().max(300),
-  struggles: z.array(z.enum(['dont_know_where_it_goes', 'overspend_food', 'irregular_income', 'debt_stuck', 'dont_know_next_step', 'saving_feels_impossible'])).max(3),
-  riskComfort: z.enum(['safety_first', 'balanced', 'growth']),
-  nudgeStyle: z.enum(['gentle', 'direct']),
+  struggles: z.array(z.enum(['dont_know_where_it_goes', 'overspend_food', 'irregular_income', 'debt_stuck', 'dont_know_next_step', 'saving_feels_impossible'])).max(3).optional(),
+  riskComfort: z.enum(['safety_first', 'balanced', 'growth']).optional(),
+  nudgeStyle: z.enum(['gentle', 'direct']).optional(),
   peerComparisonOptIn: z.boolean(),
 }) satisfies z.ZodType<OnboardingAnswers>;
 

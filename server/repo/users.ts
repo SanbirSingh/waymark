@@ -146,7 +146,11 @@ export function setActiveGoal(userId: string, goal: NewGoal): Goal {
 }
 
 /** Creates a user + accounts (+ balance snapshots) from onboarding answers, atomically. */
-export function createUserFromOnboarding(answers: OnboardingAnswers & { monthlyEssentials: number }): string {
+/** Onboarding answers with every defaulted field filled in by the service. */
+export type CompleteOnboarding = OnboardingAnswers & Required<Pick<OnboardingAnswers,
+  'dependents' | 'payPattern' | 'struggles' | 'riskComfort' | 'nudgeStyle'>> & { monthlyEssentials: number };
+
+export function createUserFromOnboarding(answers: CompleteOnboarding): string {
   const userId = newId();
   const now = nowIso();
   db.transaction((tx) => {

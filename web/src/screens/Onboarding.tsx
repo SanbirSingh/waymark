@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { OnboardingAnswers } from '@shared/api';
-import type { AccountType, Struggle } from '@shared/types';
+import type { AccountType } from '@shared/types';
 import { ONBOARDING_QUESTIONS, ONBOARDING_STEPS } from '@shared/onboarding';
 import type { OnboardingQuestion } from '@shared/onboarding';
 import { api } from '../api/client';
@@ -17,7 +17,6 @@ import { ErrorState } from '../components/States';
 interface BalanceEntry { amount: string; rate: string }
 interface Draft {
   scalars: Record<string, string>;
-  struggles: Struggle[];
   balances: Partial<Record<AccountType, BalanceEntry>>;
   peer: boolean | null;
 }
@@ -33,9 +32,10 @@ function num(s: string | undefined, fallback: number): number {
 /** Turns the draft into the API payload. Choices are matched against each question's own list, so no casts are needed. */
 function buildAnswers(d: Draft): OnboardingAnswers {
   const a: OnboardingAnswers = {
-    displayName: d.scalars.displayName?.trim() || 'Friend', age: num(d.scalars.age, 30), province: 'ON', housing: 'rent', dependents: num(d.scalars.dependents, 0),
-    monthlyTakeHome: num(d.scalars.monthlyTakeHome, 0), payPattern: 'monthly', balances: [],
-    goalKind: null, goalText: d.scalars.goalText?.trim() ?? '', struggles: d.struggles, riskComfort: 'balanced', nudgeStyle: 'gentle', peerComparisonOptIn: d.peer === true,
+    // Dependents, pay cadence, struggles, risk comfort and tone aren't asked: the server defaults them.
+    displayName: d.scalars.displayName?.trim() || 'Friend', age: num(d.scalars.age, 30), province: 'ON', housing: 'rent',
+    monthlyTakeHome: num(d.scalars.monthlyTakeHome, 0), balances: [],
+    goalKind: null, goalText: d.scalars.goalText?.trim() ?? '', peerComparisonOptIn: d.peer === true,
   };
   for (const q of ONBOARDING_QUESTIONS) {
     if (q.input !== 'single') continue;
@@ -43,10 +43,7 @@ function buildAnswers(d: Draft): OnboardingAnswers {
     switch (q.field) {
       case 'province': { const c = q.choices.find((x) => x.value === chosen); if (c) a.province = c.value; break; }
       case 'housing': { const c = q.choices.find((x) => x.value === chosen); if (c) a.housing = c.value; break; }
-      case 'payPattern': { const c = q.choices.find((x) => x.value === chosen); if (c) a.payPattern = c.value; break; }
       case 'goalKind': { const c = q.choices.find((x) => x.value === chosen); if (c) a.goalKind = c.value; break; }
-      case 'riskComfort': { const c = q.choices.find((x) => x.value === chosen); if (c) a.riskComfort = c.value; break; }
-      case 'nudgeStyle': { const c = q.choices.find((x) => x.value === chosen); if (c) a.nudgeStyle = c.value; break; }
     }
   }
   const bq = ONBOARDING_QUESTIONS.find((q) => q.input === 'balances');
@@ -79,7 +76,7 @@ function isAnswered(q: OnboardingQuestion, d: Draft): boolean {
     case 'text': return q.optional === true || (d.scalars[q.field] ?? '').trim().length > 0;
     case 'number': { const n = parseMoney(d.scalars[q.field] ?? ''); return n !== null && n >= q.min && n <= q.max; }
     case 'single': return q.optional === true || Boolean(d.scalars[q.field]);
-    case 'multi': case 'balances': return true;
+    case 'balances': return true;
     case 'toggle': return d.peer !== null;
   }
 }
@@ -88,7 +85,7 @@ export function Onboarding(): ReactNode {
   const navigate = useNavigate();
   const { setUserId } = useCurrentUser();
   const [i, setI] = useState<number>(0);
-  const [draft, setDraft] = useState<Draft>({ scalars: {}, struggles: [], balances: {}, peer: null });
+  const [draft, setDraft] = useState<Draft>({ scalars: {}, balances: {}, peer: null });
   const [whyOpen, setWhyOpen] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -209,19 +206,6 @@ function QuestionInput({ q, draft, set, setDraft, onPick, invalid }: QuestionInp
       return (
         <div className="space-y-2">
           {q.choices.map((c) => <OptionRow key={c.value} selected={draft.scalars[q.field] === c.value} label={c.label} hint={c.hint} onClick={() => onPick(c.value)} />)}
-        </div>
-      );
-    case 'multi':
-      return (
-        <div className="space-y-2">
-          {q.choices.map((c) => {
-            const on = draft.struggles.some((s) => s === c.value);
-            const atMax = draft.struggles.length >= q.max && !on;
-            return (
-              <OptionRow key={c.value} selected={on} label={c.label} hint={atMax ? `Up to ${q.max}` : undefined}
-                onClick={() => { if (!atMax) setDraft((d) => ({ ...d, struggles: on ? d.struggles.filter((s) => s !== c.value) : [...d.struggles, c.value] })); }} />
-            );
-          })}
         </div>
       );
     case 'toggle':

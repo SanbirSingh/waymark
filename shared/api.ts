@@ -38,17 +38,17 @@ export interface OnboardingAnswers {
   age: number;
   province: Province;
   housing: Housing;
-  dependents: number;
+  dependents?: number;               // not asked; defaults to 0
   monthlyTakeHome: number;
-  payPattern: PayPattern;
+  payPattern?: PayPattern;           // not asked; defaults to biweekly, then detected from paydays
   /** Not asked in onboarding; the server estimates it, then detected bills and logged spending take over. */
   monthlyEssentials?: number | null;
   balances: { type: AccountType; balance: number; interestRate: number | null }[];
   goalKind: GoalKind | null;
   goalText: string;
-  struggles: Struggle[];
-  riskComfort: RiskComfort;
-  nudgeStyle: NudgeStyle;
+  struggles?: Struggle[];            // not asked; trends find the real problems
+  riskComfort?: RiskComfort;         // not asked; defaults to balanced (editable in Me)
+  nudgeStyle?: NudgeStyle;           // not asked; defaults to gentle (editable in Me)
   peerComparisonOptIn: boolean;
 }
 export interface OnboardingResponse {

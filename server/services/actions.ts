@@ -31,9 +31,19 @@ const GOAL_LABELS: Record<GoalKind, string> = {
 // --- Onboarding & goals ------------------------------------------------------
 
 export async function onboard(answers: OnboardingAnswers): Promise<string> {
+  // Onboarding is short on purpose: what isn't asked gets a sensible default, learned or edited later.
+  const dependents = answers.dependents ?? 0;
   const monthlyEssentials = answers.monthlyEssentials
-    ?? estimateEssentials(answers.monthlyTakeHome, answers.housing, answers.dependents);
-  const userId = createUserFromOnboarding({ ...answers, monthlyEssentials });
+    ?? estimateEssentials(answers.monthlyTakeHome, answers.housing, dependents);
+  const userId = createUserFromOnboarding({
+    ...answers,
+    dependents,
+    payPattern: answers.payPattern ?? 'biweekly', // most common in Canada; detected paydays refine it
+    struggles: answers.struggles ?? [],
+    riskComfort: answers.riskComfort ?? 'balanced',
+    nudgeStyle: answers.nudgeStyle ?? 'gentle',
+    monthlyEssentials,
+  });
   const parsed = answers.goalText.trim()
     ? await withinBudget<ParsedGoal | null>(
       (signal) => parseGoal(ai, { text: answers.goalText, today: today(), monthlyTakeHome: answers.monthlyTakeHome, signal }), null)
