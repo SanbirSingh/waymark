@@ -8,7 +8,7 @@ import { Segmented } from './visual';
 
 export interface TrueCostPanelProps {
   tc: TrueCost;
-  /** Read-only (e.g. inside a Scout answer) when no handlers are given. */
+  /** Read-only (e.g. inside a Luca answer) when no handlers are given. */
   onOverride?: (o: TrueCostOverride) => void;
   onContext?: (c: Partial<PurchaseContext>) => void;
   busy?: boolean;

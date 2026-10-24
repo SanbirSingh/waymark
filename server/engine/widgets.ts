@@ -445,7 +445,7 @@ function genericPick(label: string, value: number, link: string, headline: strin
 }
 
 /**
- * A specific economy stat (for Ask Scout), with the user's personal link when they have spending in
+ * A specific economy stat (for Ask Luca), with the user's personal link when they have spending in
  * it, otherwise a neutral line. `null` = the stat most relevant to this user (same as Home).
  */
 export function economyForStat(input: EngineInput, f: Features, stat: EconomyStat | null): EconomyPick | null {

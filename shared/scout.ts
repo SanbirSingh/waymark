@@ -1,5 +1,5 @@
-// Ask Scout: chat where every answer is a short line + visual blocks.
-// Scout (AI) only picks which blocks to show and writes the framing; the engine computes every number.
+// Ask Luca: chat where every answer is a short line + visual blocks.
+// Luca (AI) only picks which blocks to show and writes the framing; the engine computes every number.
 
 import type { SuggestionView } from './api.ts';
 import type { CategoryGroup, TxCategory } from './categories.ts';
@@ -92,7 +92,7 @@ export type ScoutBlockType = ScoutBlock['type'];
 export interface ScoutMessage {
   id: string;
   role: 'user' | 'scout';
-  text: string;                        // user's question, or Scout's ≤ 2-sentence framing
+  text: string;                        // user's question, or Luca's ≤ 2-sentence framing
   blocks: ScoutBlock[];                // scout only; ≤ 3
   followUps: string[];                 // scout only; ≤ 3 tappable next questions
   source: 'ai' | 'fallback' | 'cache' | null;  // null for user messages
@@ -120,7 +120,7 @@ export interface ScoutConversationResponse {
 // POST /api/users/:id/scout/new   → ScoutConversationResponse (fresh, empty conversation)
 
 // ---------------------------------------------------------------------------
-// Routing: what Scout (AI call 1) may ask the engine to build. Params only — never numbers to show.
+// Routing: what Luca (AI call 1) may ask the engine to build. Params only — never numbers to show.
 // ---------------------------------------------------------------------------
 
 export type ScoutBlockRequest =

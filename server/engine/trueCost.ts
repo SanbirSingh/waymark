@@ -1,5 +1,5 @@
 // True cost of a purchase: the commonly forgotten extras (gas + wear for a drive, insurance + meals for a trip,
-// the yearly cost of a subscription, sales tax on a sticker price). Scout (AI) only classifies the purchase and
+// the yearly cost of a subscription, sales tax on a sticker price). Luca (AI) only classifies the purchase and
 // pulls details the user said (see server/ai/tasks/classifyPurchase.ts); this catalog decides which extras apply
 // and estimates every amount, with a basis line that shows the math and a low–high range.
 //

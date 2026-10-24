@@ -1,4 +1,4 @@
-# Waymark MVP — Goals
+# Ask Luca MVP — Goals
 
 Source vision: [persona-finance-app-vision.md](../persona-finance-app-vision.md). This page is the short version we build against.
 

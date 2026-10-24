@@ -30,15 +30,15 @@ export const ScoutComposer = forwardRef<HTMLInputElement, ScoutComposerProps>(fu
   return (
     <form
       onSubmit={submit}
-      aria-label="Ask Scout"
+      aria-label="Ask Luca"
       className="fixed inset-x-0 bottom-[5.75rem] z-20 mx-auto w-full max-w-md px-4"
     >
       <div className="flex items-center gap-1 rounded-pill bg-card/85 py-1.5 pl-5 pr-1.5 shadow-pop ring-1 ring-border backdrop-blur-xl backdrop-saturate-150">
-        <label htmlFor="scout-input" className="sr-only">Ask Scout a question about your money</label>
+        <label htmlFor="scout-input" className="sr-only">Ask Luca a question about your money</label>
         <input
           id="scout-input" ref={ref} type="text" value={speech.listening ? speech.interim : value} readOnly={speech.listening}
           maxLength={MAX_LENGTH} autoComplete="off" enterKeyHint="send"
-          placeholder={speech.listening ? 'Listening…' : 'Ask Scout…'} onChange={(e) => setValue(e.target.value)}
+          placeholder={speech.listening ? 'Listening…' : 'Ask Luca anything…'} onChange={(e) => setValue(e.target.value)}
           className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted"
         />
         {speech.supported ? (

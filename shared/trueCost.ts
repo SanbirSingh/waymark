@@ -1,5 +1,5 @@
 // True cost of a purchase: the commonly forgotten extras (gas + wear for a drive, insurance + vaccines for a trip,
-// the yearly cost of a subscription). Scout (AI) only classifies the purchase and extracts details;
+// the yearly cost of a subscription). Luca (AI) only classifies the purchase and extracts details;
 // the engine's catalog decides which extras apply and estimates every amount.
 
 export type PurchaseKind =

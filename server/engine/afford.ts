@@ -216,6 +216,22 @@ function verdictReasons(p: Position, verdict: AffordVerdict): string[] {
   return [cushionPart, goalSentence(p)].filter((s): s is string => s !== null);
 }
 
+/**
+ * The one line shown first (≤ ~60 chars): the verdict in plain words with the number that matters. The longer
+ * reasons stay available under "Why?".
+ */
+function headlineFor(p: Position, verdict: AffordVerdict): string {
+  if (p.requiresBorrowing) return `You'd need to borrow ${formatCad(borrowAmount(p))} to pay for it.`;
+  const how = smallHow(p);
+  if (how === 'left_over') return p.monthlyAdded > 0 ? "It fits in what's left over each month." : "It fits in what's left over this month.";
+  if (how === 'flexible') return p.monthlyAdded > 0 ? 'Only if you cut other spending each month.' : 'Only if you skip other spending this month.';
+  if (how === 'monthly_drain') return `It would put you ${formatCad(p.shortfall)} a month short.`;
+  if (how === 'savings') return 'It would come out of your savings.';
+  if (verdict === 'would_hurt') return p.cushionAfter <= 0 ? 'It would use all of your cushion.' : `It would leave only ${formatCad(p.cushionAfter)} for emergencies.`;
+  if (verdict === 'comfortable') return `Yes. You'd still have ${formatCad(p.cushionAfter)} set aside.`;
+  return `Doable, but your cushion drops to ${formatCad(p.cushionAfter)}.`;
+}
+
 /** "$26", "$19/mo" or "$26 now and $19/mo" for small-purchase sentences. */
 function smallCost(p: Position): string {
   if (p.monthlyAdded <= 0) return formatCad(p.price);
@@ -446,6 +462,7 @@ export function checkAffordability(input: EngineInput, features: Features, req: 
     cushionTargetHigh: p.targetHigh,
     monthsOfEssentialsAfter: monthsOf(p.cushionAfter, p.essentials),
     goalDelayMonths: p.goalDelayMonths,
+    headline: headlineFor(p, verdict),
     reasons: pathText ? [...reasons, pathText] : reasons,
     pathsToYes,
     ruleIds: [PURCHASE_IMPACT_META.id, 'emergency_fund', 'starter_buffer'],

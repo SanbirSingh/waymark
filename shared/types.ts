@@ -260,6 +260,8 @@ export interface AffordResult {
   cushionTargetHigh: number;          // 6 months of essentials
   monthsOfEssentialsAfter: number;
   goalDelayMonths: number | null;     // how much this pushes the active goal back
+  /** One short line with the number that matters ("It would leave only $405 for emergencies."); the reasons explain it. */
+  headline: string;
   reasons: string[];                  // deterministic, plain language, no sources
   pathsToYes: PathToYes[];            // at least one unless verdict is comfortable
   ruleIds: string[];

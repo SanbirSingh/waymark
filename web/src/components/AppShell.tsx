@@ -35,7 +35,7 @@ const TABS: { to: string; label: string; icon: IconName; end?: boolean; center?:
   { to: '/plan', label: 'Plan', icon: 'target' },
   { to: '/add', label: 'Add', icon: 'plus', center: true },
   { to: '/pulse', label: 'Pulse', icon: 'users' },
-  { to: '/scout', label: 'Scout', icon: 'sparkles' },
+  { to: '/scout', label: 'Luca', icon: 'sparkles' },
 ];
 
 function TabBar(): ReactNode {

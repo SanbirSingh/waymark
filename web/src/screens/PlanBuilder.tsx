@@ -5,12 +5,10 @@ import type { PlanDraftResponse } from '@shared/plans';
 import { api } from '../api/client';
 import { toApiError } from '../hooks/useApi';
 import { useRequiredUserId } from '../hooks/useCurrentUser';
-import { money } from '../lib/format';
 import { Chip } from '../components/ui';
 import { Icon } from '../components/icons';
-import { LineChart, monthFromOffset } from '../components/charts';
-import { BlockCard } from '../components/blocks/BlockCard';
 import { PlanOptionCard } from '../components/plans/PlanOptionCard';
+import { InsightsCard, PacePicker, RealityCard } from '../components/plans/PlanGuide';
 import { ScoutMark } from '../components/scout/ScoutMark';
 import { useToast } from '../components/Toast';
 import { BackHeader } from './StrategyDetail';
@@ -23,10 +21,10 @@ function Composer({ sending, onSend }: { sending: boolean; onSend: (t: string) =
   const can = value.trim().length > 0 && !sending;
   const submit = (e: FormEvent): void => { e.preventDefault(); if (!can) return; onSend(value); setValue(''); };
   return (
-    <form onSubmit={submit} aria-label="Tell Scout about your goal" className="fixed inset-x-0 bottom-[5.75rem] z-20 mx-auto w-full max-w-md px-4">
+    <form onSubmit={submit} aria-label="Tell Luca about your goal" className="fixed inset-x-0 bottom-[5.75rem] z-20 mx-auto w-full max-w-md px-4">
       <div className="flex items-center gap-1 rounded-pill bg-card/85 py-1.5 pl-5 pr-1.5 shadow-pop ring-1 ring-border backdrop-blur-xl backdrop-saturate-150">
-        <label htmlFor="plan-input" className="sr-only">Tell Scout about your goal</label>
-        <input id="plan-input" type="text" value={value} maxLength={MAX} autoComplete="off" enterKeyHint="send" placeholder="Tell Scout your goal…" onChange={(e) => setValue(e.target.value)}
+        <label htmlFor="plan-input" className="sr-only">Tell Luca about your goal</label>
+        <input id="plan-input" type="text" value={value} maxLength={MAX} autoComplete="off" enterKeyHint="send" placeholder="Tell Luca your goal…" onChange={(e) => setValue(e.target.value)}
           className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted" />
         <button type="submit" disabled={!can} aria-label="Send" className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-brand text-on-brand transition-opacity disabled:opacity-30"><Icon name="arrow-right" size={20} /></button>
       </div>
@@ -34,7 +32,10 @@ function Composer({ sending, onSend }: { sending: boolean; onSend: (t: string) =
   );
 }
 
-/** Plan builder chat: say a goal, Scout replies with up to three ways to get there. */
+/**
+ * Plan builder chat, one question at a time: what for → how much → by when → how fast. At "how fast" it shows
+ * where you stand and where money can come from; picking a pace shows only that plan.
+ */
 export function PlanBuilder(): ReactNode {
   const userId = useRequiredUserId();
   const navigate = useNavigate();
@@ -44,6 +45,7 @@ export function PlanBuilder(): ReactNode {
   const [pending, setPending] = useState<string | null>(null);
   const [sending, setSending] = useState<boolean>(false);
   const [starting, setStarting] = useState<boolean>(false);
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const prefilled = useRef<boolean>(false);
 
@@ -54,6 +56,8 @@ export function PlanBuilder(): ReactNode {
     try {
       const res = await api.planDraft(userId, { message: t, draftId: draft?.draftId ?? null });
       setDraft(res);
+      // After "make it slower" etc. while a plan is open, show the new recommendation; otherwise ask the pace again.
+      setChosenId((prev) => (prev && res.step === 'pace' ? res.options.find((o) => o.recommended)?.id ?? null : null));
       if (res.acceptedGoalId) { toast.show({ message: 'Plan started.' }); navigate(`/plan/goal/${res.acceptedGoalId}`, { replace: true }); }
     }
     catch (e) { toast.show({ message: toApiError(e).message }); }
@@ -77,8 +81,8 @@ export function PlanBuilder(): ReactNode {
     } catch (e) { toast.show({ message: toApiError(e).message }); } finally { setStarting(false); }
   };
 
-  const options = draft?.options ?? [];
-  const first = options[0];
+  const options = draft?.step === 'pace' ? draft.options : [];
+  const chosen = options.find((o) => o.id === chosenId) ?? null;
   const messages = draft?.messages ?? [];
 
   return (
@@ -98,25 +102,27 @@ export function PlanBuilder(): ReactNode {
         {messages.map((m, i) => m.role === 'user' ? (
           <div key={i} className="flex justify-end"><p className="max-w-[85%] break-words rounded-3xl rounded-br-lg bg-brand px-4 py-2.5 text-base text-on-brand">{m.text}</p></div>
         ) : (
-          <div key={i} className="space-y-1.5"><div className="flex items-center gap-2"><ScoutMark /><span className="text-xs font-bold tracking-wide text-muted">Scout</span></div><p className="break-words text-base">{m.text}</p></div>
+          <div key={i} className="space-y-1.5"><div className="flex items-center gap-2"><ScoutMark /><span className="text-xs font-bold tracking-wide text-muted">Luca</span></div><p className="w-fit max-w-[92%] break-words rounded-3xl rounded-bl-lg border border-cloud-edge bg-cloud px-4 py-3 text-base">{m.text}</p></div>
         ))}
         {pending ? <div className="flex justify-end"><p className="max-w-[85%] break-words rounded-3xl rounded-br-lg bg-brand px-4 py-2.5 text-base text-on-brand opacity-70">{pending}</p></div> : null}
-        {sending ? <p className="text-sm text-muted" role="status">Scout is thinking…</p> : null}
+        {sending ? <p className="text-sm text-muted" role="status">Luca is thinking…</p> : null}
       </div>
 
-      {first && !sending ? (
-        <>
-          <BlockCard title="Ways to get there">
-            <LineChart
-              height={170}
-              series={options.map((o) => ({ key: o.id, label: o.label, points: o.projection.withPlan.map((p) => ({ x: p.month, y: p.value })), style: o.recommended ? 'solid' as const : 'mutedDashed' as const }))}
-              target={first.projection.target !== null ? { value: first.projection.target, label: `Goal ${money(first.projection.target)}` } : null}
-              xLabel={(x) => monthFromOffset(first.projection.startDate, x)}
-              ariaLabel={`${first.projection.label}: ${options.map((o) => o.label).join(', ')}`}
-            />
-          </BlockCard>
-          {options.map((o) => <PlanOptionCard key={o.id} option={o} busy={starting} onStart={() => void start(o.id)} />)}
-        </>
+      {options.length > 0 && !sending && draft ? (
+        chosen ? (
+          <div className="space-y-3">
+            <PlanOptionCard option={chosen} busy={starting} onStart={() => void start(chosen.id)} />
+            <button type="button" onClick={() => setChosenId(null)} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-brand">
+              <Icon name="chevron-left" size={16} />Pick a different pace
+            </button>
+          </div>
+        ) : (
+          <>
+            {draft.reality ? <RealityCard reality={draft.reality} /> : null}
+            <InsightsCard insights={draft.insights} />
+            <PacePicker options={options} onPick={setChosenId} />
+          </>
+        )
       ) : null}
 
       {draft && (draft.followUps ?? []).length > 0 && !sending ? (

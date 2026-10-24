@@ -1,4 +1,4 @@
-// Trends + the weekly "Scout noticed" note on a seeded throwaway DB. AI is off and every AI path uses a
+// Trends + the weekly "Luca noticed" note on a seeded throwaway DB. AI is off and every AI path uses a
 // FakeProvider, so nothing ever spawns the Claude CLI.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

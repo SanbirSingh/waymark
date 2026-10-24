@@ -1,5 +1,5 @@
 // Goal-plan tracking from real transactions: progress, a habit-based prediction, monthly check-ins and
-// the final review. Deterministic; Scout only words the notes.
+// the final review. Deterministic; Luca only words the notes.
 //
 // Definitions (reviewable):
 // - Progress toward a savings goal = what was already counted when the plan started (goals.start_amount)
@@ -351,7 +351,7 @@ export function monthLeftOver(input: EngineInput, month: string): number {
 export interface PlanPhaseInfo {
   phase: GoalPlanView['phase'];
   phaseOne: GoalPlanView['phaseOne'];
-  /** Facts for Scout's wording (empty-ish for one-phase plans). */
+  /** Facts for Luca's wording (empty-ish for one-phase plans). */
   facts: { twoPhase: boolean; shortfall: number; freesPerMonth: number; step2Monthly: number; phase: GoalPlanView['phase'] };
 }
 

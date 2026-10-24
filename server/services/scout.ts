@@ -1,5 +1,6 @@
-// Ask Scout: AI routes the question to engine blocks and writes a ≤ 2-sentence framing.
+// Ask Luca: AI routes the question to engine blocks and writes a ≤ 2-sentence framing.
 // The engine computes every number; if AI is slow or off, deterministic routing and lines take over.
+import { affordFollowUps } from '../../shared/affordQuestions.ts';
 import type { AiText } from '../../shared/api.ts';
 import type { AskScoutResponse, ScoutBlock, ScoutConversationResponse, ScoutMessage } from '../../shared/scout.ts';
 import type { TxCategory } from '../../shared/types.ts';
@@ -28,7 +29,7 @@ const SCOUT_HISTORY_MONTHS = 13;
 
 export const OUT_OF_SCOPE_TEXT = "I can explain your own numbers and common guidelines, but I can't recommend specific investments or give tax or legal advice.";
 /** Prompt-injection attempts get their own deterministic line (not the investments/tax/legal one). */
-export const INJECTION_TEXT = 'I can only help with questions about your money in Waymark.';
+export const INJECTION_TEXT = 'I can only help with questions about your money in Ask Luca.';
 export const NO_BLOCKS_TEXT = 'Try asking about your spending, a purchase, or a goal.';
 
 function routeContext(input: EngineInput, features: ReturnType<typeof computeFeatures>): ScoutRouteContext {
@@ -82,7 +83,7 @@ export async function askScout(userId: string, message: string, conversationId: 
   const route = await withinBudget<RoutedScout>(
     (signal) => routeScout(ai, { question: question.text, history, context, signal }), timeoutRoute, SCOUT_BUDGET_MS,
   );
-  const followUps = route.followUps.length > 0 ? route.followUps : starters;
+  const routedFollowUps = route.followUps.length > 0 ? route.followUps : starters;
 
   // 2) Build blocks (engine). The suggestion block uses the user's real pending suggestion (with its id).
   const signals = detectTrends(input, features);
@@ -94,6 +95,10 @@ export async function askScout(userId: string, message: string, conversationId: 
   const built = route.blocks.slice(0, MAX_BLOCKS)
     .map((req) => buildScoutBlock(req, input, features, ctx))
     .filter((b): b is ScoutBlock => b !== null);
+  // An afford answer always offers its own ways forward (same questions as the afford sheet's chips).
+  const affordBlock = built[0]?.type === 'afford' ? built[0] : null;
+  const affordNext = affordBlock ? affordFollowUps(affordBlock.result) : [];
+  const followUps = affordNext.length > 0 ? affordNext : routedFollowUps;
 
   // 3) Frame (AI) — or deterministic lines.
   let answer: ScoutMessage;
@@ -104,6 +109,9 @@ export async function askScout(userId: string, message: string, conversationId: 
     answer = scoutMessage(OUT_OF_SCOPE_TEXT, built.slice(0, 1), followUps, 'fallback');
   } else if (built.length === 0) {
     answer = scoutMessage(NO_BLOCKS_TEXT, [], starters, 'fallback');
+  } else if (affordBlock) {
+    // Afford answers lead with the engine's one-line headline; the card carries the numbers. No AI call.
+    answer = scoutMessage(affordBlock.result.headline, built, followUps, 'fallback');
   } else {
     const first = built[0] as ScoutBlock;
     const fallback = blockSummary(first);

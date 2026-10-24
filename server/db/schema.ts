@@ -248,7 +248,7 @@ export const events = sqliteTable('events', {
   createdAt: text('created_at').notNull(),
 }, (t) => [index('events_type_idx').on(t.type)]);
 
-/** Ask Scout chat threads. */
+/** Ask Luca chat threads. */
 export const scoutConversations = sqliteTable('scout_conversations', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -256,7 +256,7 @@ export const scoutConversations = sqliteTable('scout_conversations', {
   updatedAt: text('updated_at').notNull(),
 }, (t) => [index('scout_conversations_user_idx').on(t.userId, t.updatedAt)]);
 
-/** One chat message. Scout answers carry engine-built visual blocks (JSON) and follow-up questions. */
+/** One chat message. Luca answers carry engine-built visual blocks (JSON) and follow-up questions. */
 export const scoutMessages = sqliteTable('scout_messages', {
   id: text('id').primaryKey(),
   conversationId: text('conversation_id').notNull().references(() => scoutConversations.id, { onDelete: 'cascade' }),
@@ -272,7 +272,7 @@ export const scoutMessages = sqliteTable('scout_messages', {
   check('scout_messages_source_chk', sql`${t.source} IS NULL OR ${t.source} IN ('ai', 'fallback', 'cache')`),
 ]);
 
-/** A goal-plan chat in progress: what Scout understood so far, the engine's options and the messages. */
+/** A goal-plan chat in progress: what Luca understood so far, the engine's options and the messages. */
 export const planDrafts = sqliteTable('plan_drafts', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -335,7 +335,7 @@ export const planBends = sqliteTable('plan_bends', {
 ]);
 
 /**
- * "Scout noticed" weekly trend note. One row per user: `week` is the ISO week of the last AI call
+ * "Luca noticed" weekly trend note. One row per user: `week` is the ISO week of the last AI call
  * (so at most one call per user per week) and `signalKey` the top-3 signal ids it was written for.
  */
 export const trendNotes = sqliteTable('trend_notes', {
@@ -408,7 +408,7 @@ export const recurringDismissed = sqliteTable('recurring_dismissed', {
   createdAt: text('created_at').notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.key] })]);
 
-/** A guided money move: Scout proposes, the user does it in their bank, taps Done → balances update. */
+/** A guided money move: Luca proposes, the user does it in their bank, taps Done → balances update. */
 export const accountMoves = sqliteTable('account_moves', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

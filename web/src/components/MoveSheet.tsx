@@ -48,7 +48,7 @@ function AccountChips({ label, accounts, value, onChange, disabledId }: { label:
   );
 }
 
-/** Guided move: pick accounts and amount, then "do this in your bank" and tap Done. Waymark never moves money itself. */
+/** Guided move: pick accounts and amount, then "do this in your bank" and tap Done. Ask Luca never moves money itself. */
 export function MoveSheet({ userId, accounts, initial, move, onClose, onChanged }: MoveSheetProps): ReactNode {
   const toast = useToast();
   const [created, setCreated] = useState<AccountMove | null>(move ?? null);
@@ -93,7 +93,7 @@ export function MoveSheet({ userId, accounts, initial, move, onClose, onChanged 
             <p className="money text-3xl font-bold tracking-tight">{money(created.amount)}</p>
             <p className="text-base">{created.howTo}</p>
           </div>
-          <p className="flex items-start gap-2 text-sm text-muted"><Icon name="info" size={16} className="mt-0.5" />Waymark doesn’t move money. You do it in your bank, then tap Done.</p>
+          <p className="flex items-start gap-2 text-sm text-muted"><Icon name="info" size={16} className="mt-0.5" />Ask Luca doesn’t move money. You do it in your bank, then tap Done.</p>
           {other ? <MoneyInput id="move-done-amount" label="Amount you moved" value={doneAmount} onChange={setDoneAmount} autoFocus /> : (
             <button type="button" onClick={() => { setOther(true); setDoneAmount(String(created.amount)); }} className="min-h-11 text-sm font-semibold underline underline-offset-4">Moved a different amount?</button>
           )}

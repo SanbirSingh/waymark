@@ -1,6 +1,6 @@
-# Waymark Design System (v3: soft canvas, floating cards, one dark hero)
+# Ask Luca Design System (v4: Linen canvas, bordered white cards, Royal Blue hero)
 
-Mobile-first (390px), calm, plain, honest. Tokens: `web/src/styles/tokens.css`; cheat sheet: `web/src/styles/README.md`. Inspiration: `docs/design-inspiration/` (feel only). Mostly black, white and grey; colour only where it carries meaning.
+Mobile-first (390px), calm, plain, honest. Tokens: `web/src/styles/tokens.css`; cheat sheet: `web/src/styles/README.md`. Inspiration: `docs/design-inspiration/` (feel only). Brand source: `ask-luca-brand-sheet.html` (repo root). Mix: ~50% Linen + White, 25% Royal Blue, 15% Marigold, 10% Cloud Grey.
 
 ## 1. Principles
 1. **Lead with what is going well.** Good news or the neutral fact first, then the nudge.
@@ -14,31 +14,21 @@ Mobile-first (390px), calm, plain, honest. Tokens: `web/src/styles/tokens.css`; 
 ## 2. Palette
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `surface` | `#F2F2F4` | `#0A0A0B` | Page canvas |
-| `card` | `#FFFFFF` | `#161618` | Floating cards, inputs, sheets |
-| `sunken` | `#F3F3F5` | `#202024` | Icon circles, round icon buttons |
-| `ink` / `muted` | `#0B0B0C` / `#5F6064` | `#F5F5F7` / `#A0A0A8` | Text |
-| `border` / `border-strong` | `#E6E6EA` / `#8A8A90` | `#2A2A2F` / `#74747C` | Row hairlines / control outlines, tracks |
-| `brand` / `on-brand` | `#0B0B0C` / `#FFFFFF` | `#F5F5F7` / `#0A0A0B` | Primary pill, active tab, avatar |
-| `positive` `caution` `negative` | `#0F7B3F` `#8F5A00` `#C0302B` | `#4CC77A` `#EDB23E` `#FF7A70` | Status text, icon, dot, bar fill only |
-| `hero` | `#121214` (gradient to grey highlight) | `#1C1C20` | The dark hero card, same look in both modes |
-| `hero-muted` / hero status | `#B4B4BC` / `#4CC77A #EDB23E #FF7A70` | same | Text on the hero |
-| `bar-1/2/3` | `#0B0B0C #8A8A90 #D9D9DE` | `#F5F5F7 #74747C #3A3A40` | Data marks |
+| `surface` | `#F7F5F1` Linen | `#161B21` | Page canvas |
+| `card` | `#FFFFFF` | `#1F262E` | Cards (always bordered via `shadow-soft`), inputs, sheets |
+| `sunken` | `#E4E7EC` Cloud Grey | `#2A323C` | Icon circles, soft panels |
+| `ink` / `muted` | `#1F2933` Ink / `#5A6470` Stone | `#F2EEE8` / `#B3BBC4` | Text |
+| `border` / `border-strong` | `#D9DEE3` / `#5A6470` | `#333C47` / `#808A96` | Hairlines / input outlines |
+| `brand` / `on-brand` | `#1E3A8A` Royal Blue / `#FFFFFF` | `#9DB2F0` / `#161B21` | Primary buttons, your chat bubbles, links, logo, active tab |
+| `marigold` / `on-marigold` | `#F5B73B` / `#1F2933` | same | Goal cards (`marigold-surface`), logo coin, highlights. Never text on Linen/White |
+| `cloud` / `cloud-edge` | `#E4E7EC` / `#B8C0CA` | `#2A323C` / `#3D4754` | Luca's chat bubbles |
+| `positive` `caution` `negative` | `#3E6B4E` `#8A5A12` `#A33A2A` | `#8FD4A4` `#F5B73B` `#FF9C8C` | Answer states: yes / stretch / not yet |
+| `hero` | `#1E3A8A` + Marigold pill accent | same | The hero card (`hero-surface`) |
+| `hero-muted` / hero status | `#C9D3F2` / `#8FE0AA #F5B73B #FFB4A8` | same | Text on the hero |
+| `bar-1/2/3` | `#1E3A8A #F5B73B #B8C0CA` | `#9DB2F0 #F5B73B #4A5563` | Data marks |
 
-No accent colour: progress is black (or white in dark); status colours appear only when state matters.
-
-### Contrast (computed, WCAG 2.x; AA text 4.5, UI 3.0)
-| Pair | Light (page / card) | Dark (page / card) |
-|---|---|---|
-| ink | 17.6 / 19.7 | 18.2 / 16.6 |
-| muted | 5.6 / 6.3 | 7.6 / 7.0 |
-| positive | 4.8 / 5.3 | 9.2 / 8.4 |
-| caution | 5.2 / 5.8 | 10.4 / 9.5 |
-| negative | 5.1 / 5.7 | 7.8 / 7.1 |
-| border-strong (UI) | 3.1 / 3.4 | 4.3 / 3.9 |
-| on-brand on brand | 19.7 | 18.2 |
-
-On the hero (lightest point `#2B2B31` / darkest `#0E0E10`): white 14.1 / 19.3, hero-muted 6.8 / 9.4, hero green 6.5 / 9.0, amber 7.4 / 10.1, red 5.5 / 7.6. No text pair is below AA. Hairlines are decorative; inputs and secondary controls carry a `border-strong` or a text label.
+### Contrast (brand sheet, WCAG AA text 4.5)
+Ink on Linen 15.4 · Royal Blue on Linen 9.5 · White on Royal Blue 10.4 · Marigold on Royal Blue 5.8 · Ink on Marigold 8.2 · Royal Blue on Cloud Grey 8.4 · answer states with white 6.1 / 5.9 / 6.6. Marigold (1.7) and Cloud Grey (1.1) are never text on Linen or White; the "ask" in the logo is the only exception. On a Marigold card, muted and status text fall back to Ink.
 
 ## 3. Status semantics (icon + label + colour)
 | Domain | State | Icon | Label | Colour |
@@ -50,7 +40,7 @@ On the hero (lightest point `#2B2B31` / darkest `#0E0E10`): white 14.1 / 19.3, h
 Status is coloured icon + text, never a filled pill. "Behind" is never red; "Would hurt" never shakes or opens a modal.
 
 ## 4. Typography
-One family: **Plus Jakarta Sans** (400-800), loaded in `web/index.html`; ships `tnum`, so money uses the `money` utility. Hero number `text-6xl font-bold tracking-tighter`; stat/widget number `text-3xl`/`text-4xl font-bold`; screen title `text-3xl font-bold`; card title `text-lg`/`text-xl font-bold`; body `text-base`; labels `text-sm text-muted`; minimum `text-xs`. Money: CAD via Intl en-CA, `BigMoney` dims the cents; true minus; "2.4 months".
+**Plus Jakarta Sans** (400-800) for UI and **DM Mono** 500 for small uppercase labels (`eyebrow` utility), both loaded in `web/index.html`; Jakarta ships `tnum`, so money uses the `money` utility. Hero number `text-6xl font-bold tracking-tighter`; stat/widget number `text-3xl`/`text-4xl font-bold`; screen title `text-3xl font-bold`; card title `text-lg`/`text-xl font-bold`; body `text-base`; labels `text-sm text-muted`; minimum `text-xs`. Money: CAD via Intl en-CA, `BigMoney` dims the cents; true minus; "2.4 months".
 
 ## 5. Shape, spacing, motion
 - Cards `rounded-3xl` (28px), `p-5`, soft diffuse `shadow-soft` (no hard borders; dark mode uses a faint 1px ring). Gap between cards `space-y-3`/`4`. Page gutter `px-4`.

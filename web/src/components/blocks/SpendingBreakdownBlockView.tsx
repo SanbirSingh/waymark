@@ -11,7 +11,7 @@ export interface SpendingBreakdownBlockViewProps {
   block: SpendingBreakdownBlock;
 }
 
-/** Ring of shares by group; if Scout focused a group, its categories are listed as bars underneath. */
+/** Ring of shares by group; if Luca focused a group, its categories are listed as bars underneath. */
 export function SpendingBreakdownBlockView({ block }: SpendingBreakdownBlockViewProps): ReactNode {
   const groups = block.groups.filter((g) => g.monthly > 0);
   const focusKey = block.focus?.group ?? null;

@@ -1,6 +1,6 @@
 // Accounts as a first-class part of the app: overview + net worth on Home, account pages,
-// and guided money moves (Scout proposes → you do it in your bank → you tap Done → balances update).
-// Waymark never moves real money in the MVP; a move is a recorded, user-confirmed transfer.
+// and guided money moves (Luca proposes → you do it in your bank → you tap Done → balances update).
+// Ask Luca never moves real money in the MVP; a move is a recorded, user-confirmed transfer.
 
 import type { RecurringFrequency } from './recurring.ts';
 import type { Account, AccountType, Transaction, WhyBreakdown } from './types.ts';

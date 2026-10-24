@@ -416,11 +416,13 @@ Return {"text": "..."}.`),
   });
 }
 
-/** Scout's reply in the plan chat (what changed, or the recommended option). */
+/** Luca's reply in the plan chat (what changed, or the recommended option). */
 export function framePlanReply(provider: AiProvider, input: PlanNoteInput): Promise<AiText> {
   return planNote(provider, input, {
     task: 'plan_reply', maxChars: PLAN_NOTE_MAX_CHARS,
-    instructions: `Reply in the goal-plan chat. Lead with what changed or with the recommended option and why it fits. Be honest about the date: if meetsTargetDate is false, reachesGoal is false or towardGoalPerMonth is 0, say plainly that it reaches the goal later than the date (or not yet), and never say "on track", "in time" or "you\'ll make it".${isTwoPhase(input.facts) ? TWO_PHASE_REPLY : ''}`,
+    instructions: `Reply in the goal-plan chat. ${input.facts.step === 'pace'
+      ? 'Say plainly what the goal needs per month next to what is free today (or when the fastest pace gets there), then end by asking how fast they want to go. Do not describe a specific plan.'
+      : 'Lead with what changed or with the recommended option and why it fits.'} Be honest about the date: if meetsTargetDate is false, reachesGoal is false or towardGoalPerMonth is 0, say plainly that it reaches the goal later than the date (or not yet), and never say "on track", "in time" or "you\'ll make it".${isTwoPhase(input.facts) ? TWO_PHASE_REPLY : ''}`,
     validate: (text) => planReplyClaim(text, input.facts),
   });
 }

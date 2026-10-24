@@ -1,4 +1,4 @@
-# Waymark styles (v3)
+# Ask Luca styles (v3)
 
 - `tokens.css`: tokens. Import order in `src/index.css`: `@import "tailwindcss"; @import "./styles/tokens.css";`
 - Canvas `bg-surface` (soft grey), floating cards `bg-card rounded-3xl shadow-soft`, text `text-ink` / `text-muted`, primary pill `bg-brand text-on-brand`.

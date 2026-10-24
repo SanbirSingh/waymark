@@ -1,5 +1,5 @@
 // Guided account moves: plan → (user does it in their bank) → Done → balances + snapshots updated.
-// Waymark never moves real money. The engine (engine/accounts.ts) decides validity and the balances to
+// Ask Luca never moves real money. The engine (engine/accounts.ts) decides validity and the balances to
 // write; this service persists them atomically.
 //
 // Decisions (see engine/accounts.ts header for the balance rule):

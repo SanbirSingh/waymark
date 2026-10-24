@@ -84,7 +84,7 @@ export interface DashboardResponse {
   suggestions: SuggestionView[];   // Home shows ONE ("your one thing"): at most 1; the rest via GET /suggestions
   activeGoal: Goal | null;
   topTrends: TrendSignal[];        // ≤ 3, ranked by severity
-  trendNote: AiText | null;        // cached weekly "Scout noticed" note, else the deterministic one (never an AI call here)
+  trendNote: AiText | null;        // cached weekly "Luca noticed" note, else the deterministic one (never an AI call here)
 }
 
 // GET /api/users/:id/suggestions   (all pending, max 3, for Plan's "More ideas"; no AI wording)
@@ -103,7 +103,7 @@ export interface CreateTransactionRequest {
   accountId: string | null;        // required for loan_payment when the user has more than one debt
   source: TxSource;
   note: string | null;
-  learnCategory?: boolean;         // user changed Scout's category → remember it for this merchant
+  learnCategory?: boolean;         // user changed Luca's category → remember it for this merchant
   time?: string | null;            // local 'HH:MM'; omitted + date is today → server fills in its local time
 }
 export type CreateTransactionResponse = Transaction;

@@ -12,7 +12,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-brand text-on-brand border border-brand',
-  secondary: 'bg-card text-ink border border-border shadow-soft',
+  secondary: 'bg-card text-brand border-[1.5px] border-brand',
   ghost: 'bg-transparent text-ink border border-transparent underline underline-offset-4',
 };
 
@@ -70,7 +70,7 @@ export function Chip({ selected, className, children, type = 'button', ...rest }
     <button
       type={type}
       aria-pressed={selected}
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-4 text-sm font-semibold ${selected ? 'border-brand bg-brand text-on-brand' : 'border-border bg-card text-ink shadow-soft'} ${className ?? ''}`}
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-4 text-sm font-semibold ${selected ? 'border-brand bg-brand text-on-brand' : 'border-brand bg-card text-brand'} ${className ?? ''}`}
       {...rest}
     >
       {children}

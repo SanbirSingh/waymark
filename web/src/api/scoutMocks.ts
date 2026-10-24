@@ -3,7 +3,7 @@ import type { AskScoutRequest, AskScoutResponse, ScoutBlock, ScoutConversationRe
 import * as fx from '../dev/fixtures';
 import { ApiError } from './client';
 
-// Mock Scout. Dev triggers: a question containing "fail" errors once; "slow" takes 25 s (to see the thinking row).
+// Mock Luca. Dev triggers: a question containing "fail" errors once; "slow" takes 25 s (to see the thinking row).
 
 const STARTERS: string[] = ['Where did my money go last month?', 'Can I afford a $1,200 laptop?', 'Am I on track for my goal?', 'What is cutting into my cushion?'];
 const MOCK_SUGGESTION_PREFIX = 's';
@@ -54,7 +54,7 @@ export async function mockGetScout(userId: string): Promise<ScoutConversationRes
 export async function mockAskScout(userId: string, req: AskScoutRequest): Promise<AskScoutResponse> {
   const q = req.message.trim();
   await wait(/slow/i.test(q) ? 25000 : 2200);
-  if (/fail/i.test(q) && !failedOnce) { failedOnce = true; throw new ApiError('Scout lost its train of thought. Try that again.', 502); }
+  if (/fail/i.test(q) && !failedOnce) { failedOnce = true; throw new ApiError('Luca lost its train of thought. Try that again.', 502); }
   const c = conv(userId);
   const now = new Date().toISOString();
   const question: ScoutMessage = { id: nextId('m'), role: 'user', text: q, blocks: [], followUps: [], source: null, createdAt: now };

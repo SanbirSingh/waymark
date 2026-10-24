@@ -1,4 +1,4 @@
-// Ask Scout, AI call 2: one or two short sentences that frame the engine-built blocks.
+// Ask Luca, AI call 2: one or two short sentences that frame the engine-built blocks.
 import type { AiText } from '../../../shared/api.ts';
 import type { ScoutBlockType } from '../../../shared/scout.ts';
 import type { NudgeStyle } from '../../../shared/types.ts';
@@ -18,7 +18,7 @@ export interface FrameScoutInput {
 
 export const FRAME_MAX_CHARS = 220;
 
-/** Persona slips the guard does not cover: Scout never claims to be a person or an advisor. */
+/** Persona slips the guard does not cover: Luca never claims to be a person or an advisor. */
 export const PERSONA_SLIP = /\b(as (your|a) (financial )?(advisor|adviser|planner)|i('| a)m (a |an )?(licensed|certified|human|person|real person|financial (advisor|adviser|planner))|my (client|clients))\b/i;
 /** Words that point at the visuals instead of saying something. */
 const VISUAL_REF = /\b(chart|graph|card|cards|below|above|breakdown below|list below|transactions below)\b/i;

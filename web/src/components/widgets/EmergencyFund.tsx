@@ -11,7 +11,7 @@ export interface SafetyNetHeroProps {
   targetAmount: number;
 }
 
-/** The dark hero card: big months number with a dimmed unit, a progress ring toward the target, one line. */
+/** The Royal Blue hero card: big months number with a dimmed unit, a progress ring toward the target, one line. */
 export function SafetyNetHero({ cushionMonths, targetMonths, cushionBalance, targetAmount }: SafetyNetHeroProps): ReactNode {
   const enough = cushionMonths >= targetMonths;
   const ratio = targetMonths > 0 ? cushionMonths / targetMonths : 0;
@@ -21,7 +21,7 @@ export function SafetyNetHero({ cushionMonths, targetMonths, cushionBalance, tar
   return (
     <section aria-label="Safety net" className="hero-surface animate-rise space-y-4 rounded-3xl p-6 shadow-pop">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-hero-muted">Safety net</h2>
+        <h2 className="eyebrow text-hero-muted">Safety net</h2>
         {status}
       </div>
       <div className="flex items-center justify-between gap-4">

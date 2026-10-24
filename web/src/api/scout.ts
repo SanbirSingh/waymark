@@ -2,7 +2,7 @@ import type { RespondSuggestionRequest, RespondSuggestionResponse, ApiError as A
 import type { AskScoutRequest, AskScoutResponse, ScoutConversationResponse } from '@shared/scout';
 import { api, ApiError, isMockEnabled } from './client';
 
-// client.ts keeps its request helper private, so this mirrors it for the three Scout endpoints.
+// client.ts keeps its request helper private, so this mirrors it for the three Luca endpoints.
 // Mock mode swaps only the network; the mocks load lazily and never ship in the normal path.
 
 function isErrorBody(value: unknown): value is ApiErrorBody {
@@ -42,7 +42,7 @@ export async function newScoutChat(userId: string): Promise<ScoutConversationRes
   return scoutHttp<ScoutConversationResponse>('POST', `${base(userId)}/new`, {});
 }
 
-/** Suggestion Yes/No/Later from inside a Scout answer; same endpoint as Home. */
+/** Suggestion Yes/No/Later from inside a Luca answer; same endpoint as Home. */
 export async function respondToScoutSuggestion(userId: string, suggestionId: string, req: RespondSuggestionRequest): Promise<RespondSuggestionResponse> {
   if (isMockEnabled()) {
     const mocks = await import('./scoutMocks');

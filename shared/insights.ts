@@ -105,5 +105,5 @@ export interface TrendSignal {
 export interface TrendsResponse {
   asOf: string;                       // last full month, 'YYYY-MM'
   signals: TrendSignal[];             // ranked by severity
-  note: { text: string; source: 'ai' | 'fallback' | 'cache' } | null;  // "Scout noticed", ≤ 2 sentences, weekly
+  note: { text: string; source: 'ai' | 'fallback' | 'cache' } | null;  // "Luca noticed", ≤ 2 sentences, weekly
 }

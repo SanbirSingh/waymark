@@ -1,4 +1,4 @@
-// Ask Scout conversations and messages.
+// Ask Luca conversations and messages.
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { ScoutMessage } from '../../shared/scout.ts';
 import { db, schema } from '../db/client.ts';
@@ -44,7 +44,7 @@ export function listMessages(conversationId: string, lastN?: number): ScoutMessa
   return rows.reverse();
 }
 
-/** Saves the user's question and Scout's answer together and bumps the conversation. */
+/** Saves the user's question and Luca's answer together and bumps the conversation. */
 export function appendExchange(conversationId: string, question: ScoutMessage, answer: ScoutMessage): void {
   db.transaction((tx) => {
     for (const m of [question, answer]) {

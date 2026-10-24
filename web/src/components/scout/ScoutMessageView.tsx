@@ -29,6 +29,8 @@ export interface ScoutAnswerProps {
   /** Follow-up chips show on the latest answer only. */
   showFollowUps: boolean;
   onAsk: (text: string) => void;
+  /** Lets afford answers re-run the check when the extras are edited. */
+  userId?: string;
   onRespondSuggestion: (suggestionId: string, status: Exclude<SuggestionStatus, 'pending'>, noReason: NoReason | null) => void;
 }
 
@@ -36,24 +38,24 @@ function ScoutLabel(): ReactNode {
   return (
     <div className="flex items-center gap-2">
       <ScoutMark />
-      <span className="text-xs font-bold tracking-wide text-muted">Scout</span>
+      <span className="text-xs font-bold tracking-wide text-muted">Luca</span>
     </div>
   );
 }
 
-/** Scout's reply as plain text (never HTML), then its blocks, then follow-ups. */
-export function ScoutAnswer({ message, showFollowUps, onAsk, onRespondSuggestion }: ScoutAnswerProps): ReactNode {
+/** Luca's reply as plain text (never HTML), then its blocks, then follow-ups. */
+export function ScoutAnswer({ message, showFollowUps, onAsk, userId, onRespondSuggestion }: ScoutAnswerProps): ReactNode {
   return (
-    <article className="animate-rise space-y-3" aria-label="Scout's answer">
+    <article className="animate-rise space-y-3" aria-label="Luca's answer">
       <ScoutLabel />
-      <p className="whitespace-pre-wrap break-words text-base text-ink">
+      <p className="w-fit max-w-[92%] whitespace-pre-wrap break-words rounded-3xl rounded-bl-lg border border-cloud-edge bg-cloud px-4 py-3 text-base text-ink">
         {message.text}
         <time className="sr-only" dateTime={message.createdAt}>{` ${spokenTime(message.createdAt)}`}</time>
       </p>
       {message.blocks.length > 0 ? (
         <div className="space-y-3">
           {message.blocks.slice(0, 3).map((block, i) => (
-            <ScoutBlockView key={`${message.id}-${i}`} block={block} onRespondSuggestion={onRespondSuggestion} />
+            <ScoutBlockView key={`${message.id}-${i}`} block={block} userId={userId} onAsk={onAsk} onRespondSuggestion={onRespondSuggestion} />
           ))}
         </div>
       ) : null}
@@ -71,7 +73,7 @@ export function ScoutAnswer({ message, showFollowUps, onAsk, onRespondSuggestion
 /** Shown while a question is in flight (answers take a few seconds). */
 export function ThinkingRow(): ReactNode {
   return (
-    <div role="status" aria-label="Scout is looking at your numbers" className="animate-rise space-y-3">
+    <div role="status" aria-label="Luca is looking at your numbers" className="animate-rise space-y-3">
       <ScoutLabel />
       <p className="text-base text-muted">Looking at your numbers…</p>
       <div className="space-y-3" aria-hidden="true">

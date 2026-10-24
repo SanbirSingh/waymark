@@ -11,7 +11,7 @@ import { Button } from './ui';
 import { Icon, categoryIcon } from './icons';
 import { useToast } from './Toast';
 
-/** Tap a transaction to change its category (teaches Scout the merchant). */
+/** Tap a transaction to change its category (teaches Luca the merchant). */
 export function RecategorizeSheet({ userId, tx, onClose, onSaved }: { userId: string; tx: Transaction; onClose: () => void; onSaved: (t: Transaction) => void }): ReactNode {
   const toast = useToast();
   const accounts = useApi(() => api.listAccounts(userId), [userId]);
