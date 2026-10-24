@@ -79,7 +79,7 @@ export const afford: AffordBlock = {
       expected: [{ label: 'Cushion after', value: '$580', tone: 'negative' }, { label: 'Months of essentials', value: '0.4', tone: 'caution' }],
       because: 'The common goal is 3 to 6 months of essentials.',
     },
-    monthsOfEssentialsAfter: 0.4, goalDelayMonths: 3.1,
+    monthsOfEssentialsAfter: 0.4, goalDelayMonths: 3.1, headline: 'It would leave only $420 for emergencies.',
     reasons: ['This would leave about 12 days of essentials.'],
     pathsToYes: [{ kind: 'save_monthly', monthlyAmount: 270, months: 4 }, { kind: 'cheaper_option', price: 450 }],
     ruleIds: ['afford.cushion'],
@@ -96,7 +96,7 @@ export const affordComfortable: AffordBlock = {
       expected: [{ label: 'Cushion after', value: '$9,620', tone: 'positive' }, { label: 'Months of essentials', value: '3.8', tone: 'positive' }],
       because: 'It fits your plan.',
     },
-    monthsOfEssentialsAfter: 3.8, goalDelayMonths: null,
+    monthsOfEssentialsAfter: 3.8, goalDelayMonths: null, headline: "Yes. You'd still have $9,100 set aside.",
     reasons: ['Your cushion stays above 3 months of essentials.'], pathsToYes: [], ruleIds: ['afford.cushion'],
   },
 };

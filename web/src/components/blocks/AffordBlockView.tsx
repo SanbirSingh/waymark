@@ -39,7 +39,7 @@ export function AffordBlockView({ block, userId, onAsk }: AffordBlockViewProps):
   return (
     <BlockCard title={`${r.item} · ${money(r.price)}`}>
       <AffordResultView
-        result={r} busy={busy}
+        result={r} busy={busy} hideHeadline
         onOverride={editable ? (o) => { const next = { ...overrides, [o.id]: o }; setOverrides(next); void recheck(next, ctx); } : undefined}
         onContext={editable ? (c) => { const next = { ...(ctx ?? {}), ...c }; setCtx(next); void recheck(overrides, next); } : undefined}
         onPath={onAsk ? (p) => onAsk(pathQuestion(p, r.item)) : undefined}

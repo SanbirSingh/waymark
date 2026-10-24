@@ -17,7 +17,7 @@ describe.skipIf(process.env.WAYMARK_LIVE_AI !== '1')('live Claude CLI', () => {
     const t = Date.now();
     const r = await explainAffordability(provider, { nudgeStyle: 'gentle', result: {
       trueCost: null, item: 'iPhone', price: 1600, verdict: 'would_hurt', cushionBefore: 2500, cushionAfter: 900,
-      cushionTargetLow: 6000, cushionTargetHigh: 12000, monthsOfEssentialsAfter: 0.45, goalDelayMonths: null,
+      cushionTargetLow: 6000, cushionTargetHigh: 12000, monthsOfEssentialsAfter: 0.45, goalDelayMonths: null, headline: 'It would leave only $900 for emergencies.',
       reasons: ['This leaves less than half a month of essentials.'],
       pathsToYes: [{ kind: 'save_monthly', monthlyAmount: 270, months: 6 }, { kind: 'cheaper_option', price: 900 }], why: { now: [], expected: [], because: '' }, ruleIds: ['purchase_impact'],
     } });

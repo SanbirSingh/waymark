@@ -109,6 +109,9 @@ export async function askScout(userId: string, message: string, conversationId: 
     answer = scoutMessage(OUT_OF_SCOPE_TEXT, built.slice(0, 1), followUps, 'fallback');
   } else if (built.length === 0) {
     answer = scoutMessage(NO_BLOCKS_TEXT, [], starters, 'fallback');
+  } else if (affordBlock) {
+    // Afford answers lead with the engine's one-line headline; the card carries the numbers. No AI call.
+    answer = scoutMessage(affordBlock.result.headline, built, followUps, 'fallback');
   } else {
     const first = built[0] as ScoutBlock;
     const fallback = blockSummary(first);

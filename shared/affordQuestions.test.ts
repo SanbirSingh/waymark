@@ -5,7 +5,7 @@ import type { AffordResult } from './types.ts';
 const base: AffordResult = {
   why: { now: [], expected: [], because: '' }, trueCost: null, item: 'New laptop', price: 1500, verdict: 'would_hurt',
   cushionBefore: 1585, cushionAfter: -185, cushionTargetLow: 6000, cushionTargetHigh: 12000, monthsOfEssentialsAfter: 0,
-  goalDelayMonths: null, reasons: [], pathsToYes: [], ruleIds: [],
+  goalDelayMonths: null, headline: 'It would use all of your cushion.', reasons: [], pathsToYes: [], ruleIds: [],
 };
 
 describe('afford questions', () => {

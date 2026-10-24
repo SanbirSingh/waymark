@@ -605,7 +605,7 @@ export function blockSummary(block: ScoutBlock): string {
       return `${block.title}: here's where it gets you compared with your current pace.${fit}`;
     }
     case 'afford':
-      return block.result.reasons[0] ?? `Here's how ${formatCad(block.result.price)} fits your cushion.`;
+      return block.result.headline;
     case 'goal_progress':
       return block.target
         ? `${capitalize(block.goal.label)}: ${formatCad(block.current)} of ${formatCad(block.target)} so far.`

@@ -31,6 +31,7 @@ describe('checkAffordability', () => {
     expect(r.reasons[0]).toBe("You're already below a safe cushion of 3–6 months of essentials ($6,000–$12,000), and paying $1,600 would leave $900, less than two weeks of essentials, under the $1,000 starter buffer.");
     expect(r.reasons.join(' ')).toContain('Saving about $270/month gets you there in 6 months without touching your safety net');
     expect(r.ruleIds).toContain('emergency_fund');
+    expect(r.headline).toBe('It would leave only $900 for emergencies.');
   });
 
   it('is comfortable when the cushion stays above target and there is no goal to delay', () => {
@@ -40,6 +41,7 @@ describe('checkAffordability', () => {
     expect(r.pathsToYes).toEqual([]);
     expect(r.cushionAfter).toBe(11200);
     expect(r.reasons[0]).toContain('at or above the 3-month cushion');
+    expect(r.headline).toBe("Yes. You'd still have $11,200 set aside.");
   });
 
   it('uses spare chequing first, keeping a 2-week float', () => {
@@ -63,6 +65,7 @@ describe('checkAffordability', () => {
     const r = check(input, 2000);
     expect(r.verdict).toBe('stretch');
     expect(r.cushionAfter).toBe(4500);
+    expect(r.headline).toBe('Doable, but your cushion drops to $4,500.');
     expect(r.pathsToYes.length).toBeGreaterThan(0);
     expect(r.pathsToYes).toContainEqual({ kind: 'cheaper_option', price: 500 });
   });
@@ -80,6 +83,7 @@ describe('checkAffordability', () => {
     expect(r.verdict).toBe('would_hurt');
     expect(r.cushionAfter).toBe(0);
     expect(r.reasons[0]).toContain('borrowing');
+    expect(r.headline).toBe("You'd need to borrow $4,500 to pay for it.");
     expect(r.pathsToYes.length).toBeGreaterThan(0);
   });
 
