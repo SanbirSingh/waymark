@@ -18,7 +18,7 @@ export function BendCard({ bend, busy, onApply }: { bend: PlanBend; busy: boolea
     <Card as="section" aria-label="Plan needs a small change" className="space-y-4 ring-2 ring-ink">
       <div className="space-y-1">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-caution"><Icon name="clock" size={16} />Plan adjusts</p>
-        <h2 className="text-2xl font-bold leading-tight tracking-tight">A {money(s.amount)} {s.label.toLowerCase()} came up</h2>
+        <h2 className="text-2xl font-bold leading-tight tracking-tight">{s.label}: {money(s.amount)} came up</h2>
         <p className="money text-base text-muted">Puts you {money(s.uncovered)} behind{lateText(bend.impact.daysLate)}</p>
         {s.coveredByBuffer > 0 ? <p className="money text-sm text-muted">Your buffer covered {money(s.coveredByBuffer)}.</p> : null}
       </div>

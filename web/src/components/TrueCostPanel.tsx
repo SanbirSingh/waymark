@@ -119,7 +119,7 @@ export function TrueCostPanel({ tc, onOverride, onContext, busy }: TrueCostPanel
       <ul className="divide-y divide-border">{extras.map((x) => <ExtraRow key={x.id} x={x} editable={editable} onOverride={onOverride} />)}</ul>
       {tc.extras.length > 3 ? <button type="button" onClick={() => setAll((v) => !v)} className="min-h-11 text-sm font-semibold underline underline-offset-4">{all ? 'Show fewer' : `Show all ${tc.extras.length}`}</button> : null}
       {onOverride ? <AddCost onAdd={onOverride} /> : null}
-      <p className="text-xs text-muted">Typical costs. Edit to match yours.</p>
+      <p className="text-xs text-muted">{editable ? 'Typical costs. Edit to match yours.' : 'Typical costs. Open “Can I afford it?” to edit them.'}</p>
     </div>
   );
 }
