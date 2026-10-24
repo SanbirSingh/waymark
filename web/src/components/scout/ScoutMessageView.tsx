@@ -29,6 +29,8 @@ export interface ScoutAnswerProps {
   /** Follow-up chips show on the latest answer only. */
   showFollowUps: boolean;
   onAsk: (text: string) => void;
+  /** Lets afford answers re-run the check when the extras are edited. */
+  userId?: string;
   onRespondSuggestion: (suggestionId: string, status: Exclude<SuggestionStatus, 'pending'>, noReason: NoReason | null) => void;
 }
 
@@ -42,7 +44,7 @@ function ScoutLabel(): ReactNode {
 }
 
 /** Luca's reply as plain text (never HTML), then its blocks, then follow-ups. */
-export function ScoutAnswer({ message, showFollowUps, onAsk, onRespondSuggestion }: ScoutAnswerProps): ReactNode {
+export function ScoutAnswer({ message, showFollowUps, onAsk, userId, onRespondSuggestion }: ScoutAnswerProps): ReactNode {
   return (
     <article className="animate-rise space-y-3" aria-label="Luca's answer">
       <ScoutLabel />
@@ -53,7 +55,7 @@ export function ScoutAnswer({ message, showFollowUps, onAsk, onRespondSuggestion
       {message.blocks.length > 0 ? (
         <div className="space-y-3">
           {message.blocks.slice(0, 3).map((block, i) => (
-            <ScoutBlockView key={`${message.id}-${i}`} block={block} onRespondSuggestion={onRespondSuggestion} />
+            <ScoutBlockView key={`${message.id}-${i}`} block={block} userId={userId} onAsk={onAsk} onRespondSuggestion={onRespondSuggestion} />
           ))}
         </div>
       ) : null}

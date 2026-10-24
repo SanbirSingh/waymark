@@ -1,49 +1,49 @@
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AffordBlock } from '@shared/scout';
-import type { PathToYes } from '@shared/types';
+import type { AffordResult } from '@shared/types';
+import type { PurchaseContext, TrueCostOverride } from '@shared/trueCost';
+import { pathQuestion } from '@shared/affordQuestions';
+import { api } from '../../api/client';
 import { money } from '../../lib/format';
-import { ProgressLine } from '../charts/ProgressLine';
-import { VerdictPill } from '../status';
-import { WhyBreakdownView } from '../WhyBreakdownView';
+import { AffordResultView } from '../AffordResultView';
 import { BlockCard } from './BlockCard';
-import { TrueCostPanel } from '../TrueCostPanel';
 
 export interface AffordBlockViewProps {
   block: AffordBlock;
+  /** With a user, editing the extras re-runs the check in place (not saved to the conversation). */
+  userId?: string;
+  /** A way forward was tapped: ask it as the next question. */
+  onAsk?: (text: string) => void;
 }
 
-function pathText(p: PathToYes): string {
-  if (p.kind === 'save_monthly') return `Saving ${money(p.monthlyAmount)} a month gets you there in ${p.months} ${p.months === 1 ? 'month' : 'months'}.`;
-  if (p.kind === 'cheaper_option') return `A version around ${money(p.price)} would fit.`;
-  if (p.kind === 'free_up') return `Free up ${money(p.monthlyAmount)} a month first, then save for it.`;
-  return `Waiting ${p.months} ${p.months === 1 ? 'month' : 'months'} makes it fit.`;
-}
+/** Luca's "Can I afford it?" answer, in the same format as the afford sheet. */
+export function AffordBlockView({ block, userId, onAsk }: AffordBlockViewProps): ReactNode {
+  const [result, setResult] = useState<AffordResult>(block.result);
+  const [busy, setBusy] = useState<boolean>(false);
+  const [overrides, setOverrides] = useState<Record<string, TrueCostOverride>>({});
+  const [ctx, setCtx] = useState<Partial<PurchaseContext> | null>(null);
+  const seq = useRef<number>(0);
+  const r = result;
 
-/** Cushion before and after against the 3 to 6 month range, with one way forward. */
-export function AffordBlockView({ block }: AffordBlockViewProps): ReactNode {
-  const r = block.result;
-  const scale = Math.max(r.cushionTargetHigh, r.cushionBefore, r.cushionAfter, 1) * 1.05;
-  const f = (n: number): number => Math.max(n, 0) / scale;
-  const first = r.pathsToYes[0];
-  const line = first ? pathText(first) : undefined;
+  const recheck = async (nextOverrides: Record<string, TrueCostOverride>, nextCtx: Partial<PurchaseContext> | null): Promise<void> => {
+    if (!userId) return;
+    const mine = ++seq.current;   // only the newest recheck may land
+    setBusy(true);
+    try {
+      const next = await api.afford(userId, { item: r.item, price: r.price, context: nextCtx, overrides: Object.values(nextOverrides) });
+      if (mine === seq.current) setResult(next.result);
+    } catch { /* keep the last result; the chat stays usable */ } finally { if (mine === seq.current) setBusy(false); }
+  };
+  const editable = userId !== undefined;
   return (
-    <BlockCard title={`${r.item} · ${money(r.price)}`} aside={<VerdictPill verdict={r.verdict} />} footnote={line}>
-      {r.trueCost ? <TrueCostPanel tc={r.trueCost} /> : null}
-      <div className="space-y-2">
-        <ProgressLine
-          value={f(r.cushionAfter)} from={f(r.cushionBefore)} band={{ from: f(r.cushionTargetLow), to: f(r.cushionTargetHigh) }}
-          ariaLabel={`Safety cushion after buying: ${money(r.cushionAfter)}, from ${money(r.cushionBefore)} now`}
-        />
-        <div className="flex items-baseline justify-between gap-3 text-xs text-muted">
-          <span>Now <span className="money text-sm font-bold text-ink">{money(r.cushionBefore)}</span></span>
-          <span>After <span className="money text-sm font-bold text-ink">{money(r.cushionAfter)}</span> · {r.monthsOfEssentialsAfter.toFixed(1)} months</span>
-        </div>
-        <p className="text-xs text-muted">Shaded: 3 to 6 months of essentials</p>
-      </div>
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Why?</summary>
-        <div className="pb-1"><WhyBreakdownView why={r.why} fallback={r.reasons[0]} /></div>
-      </details>
+    <BlockCard title={`${r.item} · ${money(r.price)}`}>
+      <AffordResultView
+        result={r} busy={busy}
+        onOverride={editable ? (o) => { const next = { ...overrides, [o.id]: o }; setOverrides(next); void recheck(next, ctx); } : undefined}
+        onContext={editable ? (c) => { const next = { ...(ctx ?? {}), ...c }; setCtx(next); void recheck(overrides, next); } : undefined}
+        onPath={onAsk ? (p) => onAsk(pathQuestion(p, r.item)) : undefined}
+      />
     </BlockCard>
   );
 }

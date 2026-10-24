@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { NoReason, SuggestionStatus } from '@shared/types';
 import { useRequiredUserId } from '../hooks/useCurrentUser';
 import { Icon } from '../components/icons';
@@ -47,6 +48,18 @@ export function Scout(): ReactNode {
     input.current?.focus();
   }, [chat]);
 
+  // A question handed over from elsewhere (e.g. "Talk it through with Luca" on the afford sheet): ask it once.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const prefilled = useRef<boolean>(false);
+  useEffect(() => {
+    const prefill = (location.state as { prefill?: string } | null)?.prefill;
+    if (!prefill || prefilled.current || loading) return;
+    prefilled.current = true;
+    navigate(location.pathname, { replace: true, state: null });
+    ask(prefill);
+  }, [location.state, location.pathname, loading, ask, navigate]);
+
   const respond = useCallback((suggestionId: string, status: Exclude<SuggestionStatus, 'pending'>, noReason: NoReason | null): void => {
     void chat.respondSuggestion(suggestionId, status, noReason).then((ok) => {
       toast.show({ message: ok ? STATUS_TOAST[status] : 'Couldn’t save that. Try again.' });
@@ -87,7 +100,7 @@ export function Scout(): ReactNode {
             <div key={m.id} id={`scout-msg-${m.id}`} className={`${gap} scroll-mt-4`}>
               {m.role === 'user'
                 ? <UserBubble message={m} failed={m.id.endsWith('-failed')} />
-                : <ScoutAnswer message={m} showFollowUps={m.id === lastScoutId && !sending && !failed} onAsk={ask} onRespondSuggestion={respond} />}
+                : <ScoutAnswer message={m} userId={userId} showFollowUps={m.id === lastScoutId && !sending && !failed} onAsk={ask} onRespondSuggestion={respond} />}
             </div>
           );
         })}
