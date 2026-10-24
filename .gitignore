@@ -7,3 +7,5 @@ data/uploads/*
 data/backups
 .playwright-mcp
 data/research
+# Agent worktrees (local only)
+.claude/worktrees
