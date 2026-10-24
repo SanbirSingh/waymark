@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Account, Features, Goal, StrategyTemplateId, Transaction } from '../../shared/types.ts';
 import type { Projection } from '../../shared/insights.ts';
 import { payoffMonths } from './finance.ts';
-import { avalancheTarget, fitCheck, projectPlan } from './projection.ts';
+import { addMonths } from './dates.ts';
+import { avalancheTarget, fitCheck, goalHorizonMonths, horizonYears, projectPlan } from './projection.ts';
 
 function features(overrides: Partial<Features> = {}): Features {
   return {
@@ -203,5 +204,32 @@ describe('fitCheck', () => {
     expect(fitCheck(1000, features({ idleChequing: 1500 }), { template: 'move_idle_cash' }).verdict).toBe('fits');
     expect(fitCheck(1800, features({ idleChequing: 1500 }), { template: 'move_idle_cash' }).verdict).toBe('stretch');
     expect(fitCheck(5000, features({ idleChequing: 1500 }), { template: 'move_idle_cash' }).verdict).toBe('too_much');
+  });
+});
+
+describe('goalHorizonMonths (goal plans look as far as the date needs)', () => {
+  it('max(36, months to the date + 3), capped at 60; 36 without a date', () => {
+    expect(goalHorizonMonths(START, null)).toBe(36);
+    expect(goalHorizonMonths(START, addMonths(START, 12))).toBe(36);
+    expect(goalHorizonMonths(START, addMonths(START, 48))).toBe(51);
+    expect(goalHorizonMonths(START, addMonths(START, 57))).toBe(60);
+    expect(goalHorizonMonths(START, addMonths(START, 120))).toBe(60);
+    expect([36, 51, 60].map(horizonYears)).toEqual([3, 4, 5]);
+  });
+
+  it('maxHorizonMonths lets a debt payoff past 36 months show, never past 60', () => {
+    // 3% minimum on $10,000 at 21.99% clears in a little over 4 years.
+    const accounts = [account('card', 'credit_card', 10000, 21.99)];
+    const base = { template: 'debt_avalanche' as const, monthlyAmount: 0, targetAmount: null, startDate: START };
+    const ctx = { features: features(), accounts };
+    const plain = projectPlan(base, ctx);
+    expect(plain.horizonMonths).toBe(36);
+    expect(plain.milestones).toEqual([]);
+    const capped = projectPlan({ ...base, maxHorizonMonths: 120 }, ctx);
+    const paid = capped.milestones.find((m) => m.label === 'Paid off')?.month ?? 0;
+    expect(paid).toBeGreaterThan(36);
+    expect(paid).toBeLessThanOrEqual(60);
+    expect(capped.horizonMonths).toBe(paid);
+    expect(projectPlan({ ...base, maxHorizonMonths: 40 }, ctx).horizonMonths).toBe(40);
   });
 });

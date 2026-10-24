@@ -14,8 +14,11 @@
 //   of pace when a cap was missed in more than half the months.
 // - Goal status follows the SAME pace as the prediction (Oct 24, 2026 QA fix: a dateless goal with a $0
 //   plan showed "On track" next to a "Not yet" prediction). When the pace can't reach the target within
-//   36 months (pace ≤ 0, or too slow) there is no prediction, so the status is 'not_started' without a
-//   date and 'behind' with one. Otherwise the usual actual-vs-plan status stands.
+//   the goal horizon (pace ≤ 0, or too slow) there is no prediction, so the status is 'not_started'
+//   without a date and 'behind' with one. Otherwise the usual actual-vs-plan status stands.
+// - Goal horizon (Oct 24, 2026 fix): predictions look as far as the goal's date needs —
+//   goalHorizonMonths(today, targetDate) = max(36, months to the date + 3), capped at 60 (projection.ts).
+//   It was a flat 36, so a 4-year goal had no prediction and read "behind" right after it was accepted.
 // - Check-in status: actual vs plan for the month, ±10% = on track. Suggest an adjustment when ≥ 15% behind
 //   or a cap was missed two months running.
 // - Two-phase plans (spending above income when the plan started; see goalPlans.ts):
@@ -60,7 +63,7 @@ import { capCandidates, STEP_TWO_DELAY_MONTHS } from './goalPlans.ts';
 import { bendPlan, bufferBasis, detectSurprises, irregularHistory, surpriseKey, surpriseNoun, withinDays } from './surprises.ts';
 import { isEssentialCategory, isWantCategory } from './labels.ts';
 import { clamp, formatCad, round, safeDiv } from './format.ts';
-import { avalancheRate, avalancheTarget, MAX_HORIZON_MONTHS } from './projection.ts';
+import { avalancheRate, avalancheTarget, goalHorizonMonths } from './projection.ts';
 import { debtTransactions, netOut, preStartMonthly, SAVINGS_CATEGORIES } from './strategy.ts';
 import { trendForCategory } from './trends.ts';
 import { goalSnapshot } from './widgets.ts';
@@ -75,7 +78,6 @@ const SPREAD_MIN = 5;
 const CAP_MISS_WIDEN = 0.1;
 const CAP_TOLERANCE = 0.05;
 const ADJUST_BEHIND = 0.15;
-const MAX_PREDICT_MONTHS = 36;
 /** Free-up check-in: the gap counts as shrinking when it is at least 10% smaller than at the start. */
 const GAP_SHRINK = 0.1;
 
@@ -267,7 +269,7 @@ export function goalProgress(goal: Goal, strategies: Strategy[], input: EngineIn
   return { ...raw, status: paceStatus(goal, raw, strategies, input, basis) };
 }
 
-/** Months to reach the target at the prediction's pace; null = no prediction (pace ≤ 0 or > 36 months). */
+/** Months to reach the target at the prediction's pace; null = no prediction (pace ≤ 0 or beyond the goal horizon). */
 function predictedMonths(goal: Goal, progress: GoalProgress, strategies: Strategy[], input: EngineInput, basis: PlanBasis | null): number | null {
   if (progress.target === null) return null;
   const remaining = Math.max(0, progress.target - progress.current);
@@ -275,7 +277,7 @@ function predictedMonths(goal: Goal, progress: GoalProgress, strategies: Strateg
   const pace = paceOf(goal, strategies, input, progress.planStart, progress.plannedMonthly, basis).pace;
   if (!(pace > 0)) return null;
   const months = remaining / pace;
-  return months <= MAX_PREDICT_MONTHS ? months : null;
+  return months <= goalHorizonMonths(input.today, goal.targetDate) ? months : null;
 }
 
 /** Status that agrees with the prediction (see the header): no prediction → not started / behind. */
@@ -425,11 +427,11 @@ function stdDev(values: number[]): number {
   return Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length);
 }
 
-function dateAtPace(remaining: number, pace: number, today: string): string | null {
+function dateAtPace(remaining: number, pace: number, today: string, horizon: number): string | null {
   if (remaining <= 0) return today;
   if (!(pace > 0)) return null;
   const months = remaining / pace;
-  return months <= MAX_PREDICT_MONTHS ? addDays(today, Math.round(months * DAYS_PER_MONTH)) : null;
+  return months <= horizon ? addDays(today, Math.round(months * DAYS_PER_MONTH)) : null;
 }
 
 export interface Paces {
@@ -522,9 +524,10 @@ export function predictPlan(
   const rows = basisRows(progress, paces, signals, phaseRow(info, scoped, fullPlanMonths(progress.planStart, today)));
   if (progress.target === null) return { likelyDate: null, earlyDate: null, lateDate: null, onTimeChance: null, basis: rows };
   const remaining = Math.max(0, progress.target - progress.current);
-  const likely = dateAtPace(remaining, paces.pace, today);
-  const early = dateAtPace(remaining, paces.high, today);
-  const late = dateAtPace(remaining, paces.low, today);
+  const horizon = goalHorizonMonths(today, goal.targetDate);
+  const likely = dateAtPace(remaining, paces.pace, today, horizon);
+  const early = dateAtPace(remaining, paces.high, today, horizon);
+  const late = dateAtPace(remaining, paces.low, today, horizon);
   return { likelyDate: likely, earlyDate: early, lateDate: late, onTimeChance: chance(goal.targetDate, likely, early, late), basis: rows };
 }
 
@@ -564,7 +567,7 @@ export function planSeries(
   const remainingAtStart = target !== null ? Math.max(0, target - base - oneTime) : null;
   const planMonths = remainingAtStart !== null && plan > 0 ? delay + Math.ceil(remainingAtStart / plan - 1e-9) : 12;
   const byDate = goal.targetDate ? Math.ceil(Math.max(0, monthsBetween(start, goal.targetDate)) - 1e-9) : 0;
-  const plannedLen = clamp(Math.max(planMonths, byDate, k, 1), 1, MAX_HORIZON_MONTHS);
+  const plannedLen = clamp(Math.max(planMonths, byDate, k, 1), 1, goalHorizonMonths(start, goal.targetDate));
   const planned = Array.from({ length: plannedLen + 1 }, (_, m) => ({
     month: m, value: capped(base + (m >= 1 ? oneTime : 0) + plan * Math.max(0, m - delay), target),
   }));
@@ -581,10 +584,11 @@ export function planSeries(
   const predictedHigh: SeriesPoint[] = [];
   const reached = target !== null && now >= target - 0.005;
   if (!reached) {
+    const predictMonths = goalHorizonMonths(today, goal.targetDate);
     const until = target !== null && paces.low > 0
-      ? Math.min(k + MAX_PREDICT_MONTHS, k + Math.ceil((target - now) / paces.low))
+      ? Math.min(k + predictMonths, k + Math.ceil((target - now) / paces.low))
       : k + 12;
-    for (let m = k; m <= Math.min(until, k + MAX_PREDICT_MONTHS); m++) {
+    for (let m = k; m <= Math.min(until, k + predictMonths); m++) {
       const ahead = m - k;
       predicted.push({ month: m, value: capped(now + paces.pace * ahead, target) });
       predictedLow.push({ month: m, value: capped(now + paces.low * ahead, target) });

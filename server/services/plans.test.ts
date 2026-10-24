@@ -278,3 +278,31 @@ describe('plans that bend, not break (Marcus: a $640 dental bill 8 days ago, fro
     expect(count("SELECT COUNT(*) AS c FROM events WHERE type = 'plan_bent' AND user_id = ?", MARCUS)).toBe(3);
   });
 });
+
+describe('goal horizon follows the date (Marcus: $40k down payment in 4 years)', () => {
+  const MARCUS = 'demo-first-home';
+
+  it('a 4-year goal reachable at Balanced (past 36 months) meets its date and is not "behind" right after accept', async () => {
+    // $12,000 at Balanced's goal portion (~$280/mo after the surprise buffer) takes ~43 months.
+    const t1 = await plans.draftTurn(MARCUS, 'Save $12,000 for a down payment in 4 years', null, failing());
+    const targetDate = t1.goal?.targetDate ?? '';
+    expect(targetDate >= addMonths(today(), 47)).toBe(true);
+    const balanced = t1.options.find((o) => o.label === 'Balanced');
+    expect(balanced?.finishDate).not.toBeNull();
+    expect((balanced?.finishDate ?? '9999') > addMonths(today(), 36)).toBe(true);
+    expect((balanced?.finishDate ?? '9999') <= targetDate).toBe(true);
+    expect(balanced?.meetsTargetDate).toBe(true);
+    expect(t1.reply.text).not.toMatch(/3 years/);
+    const view = await plans.acceptDraft(MARCUS, t1.draftId, balanced?.id ?? '', failing());
+    expect(['on_track', 'not_started']).toContain(view.status);
+    expect(view.prediction.likelyDate).not.toBeNull();
+    expect((view.prediction.likelyDate ?? '9999') <= targetDate).toBe(true);
+  });
+
+  it('$40,000 in 4 years is out of reach even within 60 months: the reply says so against the date', async () => {
+    const t1 = await plans.draftTurn(MARCUS, 'Save $40,000 for a down payment in 4 years', null, failing());
+    expect(t1.options.every((o) => o.finishDate === null && o.meetsTargetDate === false)).toBe(true);
+    expect(t1.reply.text).toMatch(/won't get there by \w{3} \d{4}/);
+    expect(t1.reply.text).not.toMatch(/3 years/);
+  });
+});
